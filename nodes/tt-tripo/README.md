@@ -1,8 +1,10 @@
-# tt-tripo｜机构自研 Tripo 3D 生成 / 后处理 / 绑骨 / 动画调用节点（v0.6.0）
+# tt-tripo｜机构自研 Tripo 3D 生成 / 后处理 / 绑骨 / 动画调用节点（v0.6.1）
 
 在 ComfyUI 里提交 Tripo API 文生/图生/多视图生 3D 任务、做重拓扑（带 UV）/SmartUV/平台分件/分件补洞/格式转换、**自动绑骨与预设动作**，并取回结果（GLB/FBX/OBJ… + 渲染预览图）。
 
 ## 版本
+
+- **v0.6.1（2026-11-27）**：把 API 的错误体透出来 + Key 形态自检。现象：用控制台列表里的 `tcli_…` 调 `.com` 只看到 `401 Client Error`，看不到 Tripo 返回的 `suggestion`（「API key must start with 'tsk_'」），排查要绕一圈；根因：`_request_json` 用 `raise_for_status()`，异常文本里没有响应体；修法：≥400 时解析 `code/message/suggestion` 拼进异常文本，并对 `tcli_` 前缀直接拦下（它是 client_id，不是 secret），不发请求。边界：只改错误路径，正常请求不变。
 
 - **v0.6.0（2026-11-27）**：补齐「P2 四边面模型 + 自动绑骨 + 预设动作」（负责人指示「节点 ABCD 都做」）。现象：生成侧只能选 H 系列，拿不到原生四边面；绑骨与预设动作在插件里完全没有入口，只能去 Tripo Studio 网页点；根因：插件只覆盖 `/generation/*` 与 `/mesh/*`，缺 `/animations/*`，且 `model` 枚举没有 P2；修法：①`MODEL_OPTIONS` 加 `P2-20260801`（原生四边面，tri ≤50k / quad ≤25k，100–130 credits），三个生成节点各加 5 个共用扩展参数（quad / texture_quality / delight / auto_size / texture_seed，**非默认值才写进请求体**，避免给 H 系列塞无关键）；②新增 `TTTripoRigCheck`（`POST /animations/rig-check`，免费，提交后轮询到结果，输出「输入源透传 + riggable/推荐 rig_type」）、`TTTripoRig`（`POST /animations/rig`，约 25 credits，model v3.0/v2.5/v1.0、rig_type 8 类、spec 默认 **mixamo**（可 tripo/actorcore/unity/unreal/vrm，仅 biped 生效）、out_format glb/fbx）、`TTTripoAnimate`（`POST /animations/retarget`，约 10 credits/条最多 5 条，animation 与 animations 二选一，**animate_in_place 默认 true**）；③新增 `_upload_model`（本地 GLB/FBX/OBJ/STL → `/files`，≤150MB）与 `_resolve_input`（`model_path` 优先，否则按 task_id/file_token/URL 三选一），让绑骨能吃本地文件；④模板 33/34/35 与台账。边界：P2 默认**不**是下拉首项（默认仍 v3.1-20260211，避免手滑跑贵 5 倍的档）；`TTTripoAnimate` 的 input **只接受已绑骨 task_id**，本地模型须先绑骨；提交接口仍不自动重试；`enable_api` 全部默认关。
 
@@ -39,13 +41,15 @@
 - Key 值只存各机本机：插件目录 `tripo.local.json` 的 `api_key` 字段，或环境变量 `TRIPO_API_KEY`（环境变量优先）；**不入画布、不入同步盘、不发聊天**。
 - 仓库内只有 `tripo.local.json.example`（api_key 留空）；`tripo.local.json` 已被 `.gitignore` 排除，不会进 Git。
 - 开工前三项机器检查：插件目录存在；`tripo.local.json` 可读且 `api_key` 非空（或环境变量存在）；`/object_info` 注册 `TTTripoSubmit`/`TTTripoFetch`。任一缺失即提示负责人补齐。
+- **Key 形态**（2026-11-27 实测踩坑）：控制台密钥列表里显示的那串 `tcli_…` 是 **client_id**，不是密钥本体；`Authorization: Bearer` 必须传创建时**只显示一次**的 `tsk_…` secret。用 `tcli_` 调 `.com` 会返回 `401 {"code":2,"message":"Invalid API key","suggestion":"API key must start with 'tsk_'…"}`。节点已在 `_request_json` 里做前缀自检，遇到 `tcli_` 直接给出可读提示、不发请求。
+- **Base URL 分地域**：`.ai` 与 `.com` 是两个实例，Key 只在自己那个实例有效。本机 2026-11-27 实测 `.com`（106.12.174.151）可用、`.ai` 连不上；此前另一台机相反。换机先确认实例，再确认 Key 属于该实例。
 
 ## 付费与边界（P1）
 
 - 每次真实生成消耗 Tripo 额度；付费调用属 P1，**每次生成前确认预算**，不沿用历史授权。
 - `enable_api` **默认关闭**：先确认参数与预算，再打开，防误扣费。
 - `TTTripoFetch` 只查询与下载，**不自动重试提交**（防止同一任务重复计费）；超时后用同一 task_id 再次取回即可。
-- 任务查询路径已按官方文档核验：`GET {base_url}/tasks/{task_id}`（2026-11-16，developers.tripo3d.com 任务查询页；候选的 `/generation/task/{task_id}` 不成立）。Base URL 默认 `https://openapi.tripo3d.ai/v3`（2026-11-16 零费用余额连通实测：本机构 Key 在 .ai 实例返回 200/code 0，.com 实例返回 401/code 2），可在 `tripo.local.json` 覆盖。
+- 任务查询路径已按官方文档核验：`GET {base_url}/tasks/{task_id}`（2026-11-16，developers.tripo3d.com 任务查询页；候选的 `/generation/task/{task_id}` 不成立）。Base URL 在 `tripo.local.json` 里按机器实际实例填（见上「Base URL 分地域」）；默认示例用 `.ai`。
 
 ## 与官方 ComfyUI-Tripo 的关系
 

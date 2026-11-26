@@ -1,7 +1,7 @@
 # 工作流台账
 
 > 由 `scripts/catalog.mjs` 生成，**不要手改**。改工作流后重跑脚本。
-> 生成时间：2026-11-26T16:57:56.886Z
+> 生成时间：2026-11-26T17:14:33.004Z
 > 来源目录：`E:\RAE_ToolRoot\comfyui\ComfyUI_windows_portable\ComfyUI\user\default\workflows`
 > 共 55 条｜缺模型 1 条｜缺说明 0 条
 

@@ -199,13 +199,33 @@ def _write_meta(task_id, status, model_path, preview_path, error, ext="", retrie
 
 def _request_json(cfg, method, path, payload=None):
     url = cfg["base_url"].rstrip("/") + path
-    headers = {"Authorization": "Bearer " + cfg["api_key"], "Content-Type": "application/json"}
+    key = (cfg.get("api_key") or "").strip()
+    if key.startswith("tcli_"):
+        # 2026-11-27 实测：控制台列表里显示的是 client_id（tcli_…），Bearer 要传只显示一次的 secret（tsk_…）；
+        # 用 client_id 调 .com 会返回 401 {"message":"Invalid API key","suggestion":"API key must start with 'tsk_'…"}。
+        raise RuntimeError(
+            "API Key 形态不对：tcli_ 前缀是 client_id，不是 API Secret；请在 Tripo 控制台重建/轮换密钥，"
+            "把只显示一次的 tsk_ 开头的 secret 填进 tripo.local.json 的 api_key。"
+        )
+    headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
     timeout = int(cfg.get("request_timeout") or 60)
     if method == "POST":
         r = requests.post(url, json=payload, headers=headers, timeout=timeout)
     else:
         r = requests.get(url, headers=headers, timeout=timeout)
-    r.raise_for_status()
+    if r.status_code >= 400:
+        # Tripo 的错误体里带 code / message / suggestion（如「API key must start with 'tsk_'」），
+        # raise_for_status 会把它丢掉，这里显式拼进异常文本，用户才看得懂 401。
+        detail = ""
+        try:
+            body = r.json()
+            if isinstance(body, dict):
+                detail = " code={0} message={1}".format(body.get("code"), body.get("message") or body.get("msg") or "")
+                if body.get("suggestion"):
+                    detail += " suggestion={0}".format(body.get("suggestion"))
+        except Exception:
+            detail = " body=" + (r.text or "")[:200]
+        raise RuntimeError("HTTP {0}{1}".format(r.status_code, detail))
     return r.json()
 
 
