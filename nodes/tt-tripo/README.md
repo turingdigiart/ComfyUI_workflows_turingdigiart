@@ -42,7 +42,7 @@
 - 仓库内只有 `tripo.local.json.example`（api_key 留空）；`tripo.local.json` 已被 `.gitignore` 排除，不会进 Git。
 - 开工前三项机器检查：插件目录存在；`tripo.local.json` 可读且 `api_key` 非空（或环境变量存在）；`/object_info` 注册 `TTTripoSubmit`/`TTTripoFetch`。任一缺失即提示负责人补齐。
 - **Key 形态**（2026-11-27 实测踩坑）：控制台密钥列表里显示的那串 `tcli_…` 是 **client_id**，不是密钥本体；`Authorization: Bearer` 必须传创建时**只显示一次**的 `tsk_…` secret。用 `tcli_` 调 `.com` 会返回 `401 {"code":2,"message":"Invalid API key","suggestion":"API key must start with 'tsk_'…"}`。节点已在 `_request_json` 里做前缀自检，遇到 `tcli_` 直接给出可读提示、不发请求。
-- **Base URL 分地域**：`.ai` 与 `.com` 是两个实例，Key 只在自己那个实例有效。本机 2026-11-27 实测 `.com`（106.12.174.151）可用、`.ai` 连不上；此前另一台机相反。换机先确认实例，再确认 Key 属于该实例。
+- **Base URL 分地域**：`.ai` 与 `.com` 是两个实例，Key 只在自己那个实例有效。2026-11-27 本机实测：`tsk_` 正式 Key 在 `.ai` 返回 `200 {"data":{"balance":720.00}}`，同一把 Key 在 `.com` 返回 `401`；而 `tcli_` client_id 在 `.com` 给的是带 `suggestion` 的 401、在 `.ai` 也是 401。换机或换 Key 先确认实例，再确认 Key 属于该实例。**注意**：本机 `curl.exe` 直连 `.ai` 曾返回 `000`（无响应），但 Python `requests` / `Invoke-WebRequest` 正常——判断实例可用性别只信 curl，用 Python 或 PowerShell 复核。
 
 ## 付费与边界（P1）
 
