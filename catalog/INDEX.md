@@ -104,7 +104,7 @@
 - 模型：CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors、RealVisXL_V5.0_fp16.safetensors、controlnet-openpose-sdxl-1.0.safetensors、ip-adapter-plus_sdxl_vit-h.safetensors
 - 说明：09_SDXL_四套_锁脸锁姿势
 
-**10_SDXL_LoRA_四套**
+**10_SDXL_LoRA_四套**  ⚠️ 缺模型
 - 路径：`identity/tt-ip-写实版/10_SDXL_LoRA_四套.json`
 - 参数：RealVisXL_V5.0_fp16 · 832x1216 · 26 步 · dpmpp_2m_sde
 - 模型：RealVisXL_V5.0_fp16.safetensors、controlnet-openpose-sdxl-1.0.safetensors、turingteacher_v002_quick.safetensors
@@ -135,7 +135,7 @@
 - 参数：—
 - 说明：14_通用API提示词_预览
 
-**15_通用API提示词_ZImage文生图**  ⚠️ 缺模型
+**15_通用API提示词_ZImage文生图**
 - 路径：`image/api/15_通用API提示词_ZImage文生图.json`
 - 参数：z_image_turbo_bf16 · 1024x1024 · 8 步 · res_multistep
 - 模型：ae.safetensors、qwen_3_4b.safetensors、z_image_turbo_bf16.safetensors
@@ -151,13 +151,13 @@
 - 参数：—
 - 说明：多参考图必须经 ImageBatch 串联成单链再入 reference_images（3 张=2 个 ImageBatch；表情/细节链=正面+三视图输出 1 个 ImageBatch），直接多路连线会被 ComfyUI 校验拒绝。三视图
 
-**09_Flux2Klein_快速文生图**  ⚠️ 缺模型
+**09_Flux2Klein_快速文生图**
 - 路径：`image/flux/09_Flux2Klein_快速文生图.json`
 - 参数：flux-2-klein-4b-fp8
 - 模型：flux-2-klein-4b-fp8.safetensors、flux2-vae.safetensors、qwen_3_4b.safetensors
 - 说明：FLUX.2 Klein 4B FP8：4步生成，默认1024×1024。图生图使用参考潜空间，直接描述修改要求。
 
-**10_Flux2Klein_指令改图**  ⚠️ 缺模型
+**10_Flux2Klein_指令改图**
 - 路径：`image/flux/10_Flux2Klein_指令改图.json`
 - 参数：flux-2-klein-4b-fp8
 - 模型：flux-2-klein-4b-fp8.safetensors、flux2-vae.safetensors、qwen_3_4b.safetensors
@@ -193,39 +193,39 @@
 - 模型：v1-5-pruned-emaonly-fp16.safetensors
 - 说明：22_SD15_文生图
 
-**01_SDXL_文生图**  ⚠️ 缺模型
+**01_SDXL_文生图**
 - 路径：`image/sdxl/01_SDXL_文生图.json`
 - 参数：sd_xl_base_1.0 · 1024x1024 · 25 步 · dpmpp_2m
 - 模型：sd_xl_base_1.0.safetensors
 - 说明：01_SDXL_文生图
 
-**02_SDXL_图生图**  ⚠️ 缺模型
+**02_SDXL_图生图**
 - 路径：`image/sdxl/02_SDXL_图生图.json`
 - 参数：sd_xl_base_1.0 · 25 步 · dpmpp_2m
 - 模型：sd_xl_base_1.0.safetensors
 - 说明：02_SDXL_图生图
 
-**16_SDXL_我的人物形象_参考照片**  ⚠️ 缺模型
+**16_SDXL_我的人物形象_参考照片**
 - 路径：`image/sdxl/16_SDXL_我的人物形象_参考照片.json`
 - 参数：sd_xl_base_1.0 · 56 步 · dpmpp_2m
 - 模型：sd_xl_base_1.0.safetensors
 - 说明：我的人物形象图 / SDXL 图生图
 
-**17_SDXL_机器人重新设计_双强度对比**  ⚠️ 缺模型
+**17_SDXL_机器人重新设计_双强度对比**
 - 路径：`image/sdxl/17_SDXL_机器人重新设计_双强度对比.json`
 - 参数：sd_xl_base_1.0 · 30 步 · dpmpp_2m
 - 模型：sd_xl_base_1.0.safetensors
 - 说明：机器人重新设计 / 双强度对比
 
-**05_ZImageTurbo_快速文生图**  ⚠️ 缺模型
+**05_ZImageTurbo_快速文生图**
 - 路径：`image/zimage/05_ZImageTurbo_快速文生图.json`
 - 参数：z_image_turbo_bf16 · 1024x1024 · 8 步 · res_multistep
 - 模型：ae.safetensors、qwen_3_4b.safetensors、z_image_turbo_bf16.safetensors
 - 说明：8步快速出图；默认1024×1024。修改提示词后运行。支持中文与英文提示词。原生节点，无需额外插件。
 
-### model3d（8）
+### model3d（11）
 
-**13_Hunyuan3D21_图片生成3D模型**  ⚠️ 缺模型
+**13_Hunyuan3D21_图片生成3D模型**
 - 路径：`model3d/hunyuan/13_Hunyuan3D21_图片生成3D模型.json`
 - 参数：30 步 · euler
 - 模型：hunyuan_3d_v2.1.safetensors
@@ -266,6 +266,21 @@
 - 参数：—
 - 说明：平台分件（方案 A）与补洞：分件约 40 credits/次；补洞费用以平台计费为准。产物 GLB 节点名=tripo_part_0/1/…。分件后继续做重拓扑/UV/转换：task_id 只接受生成任务，需用 file_token 或 U
 
+**33_Tripo_P2四边面生成**
+- 路径：`model3d/tripo/33_Tripo_P2四边面生成.json`
+- 参数：—
+- 说明：P2（P2-20260801）原生四边面：面向绑定与实时管线，三角面 ≤50,000 / 四边面 ≤25,000。计费：无贴图 100、标准贴图 110、高清 120、8K 130 credits（约 ¥7–9.1，是 H3.1 的 3–5
+
+**34_Tripo_绑骨**
+- 路径：`model3d/tripo/34_Tripo_绑骨.json`
+- 参数：—
+- 说明：对已有模型自动绑骨（约 25 credits，约 30 秒）。task_id 可粘贴（生成任务 UUID / file_token / 公网 URL），也可把 27/33 的 task_id 输出连到「绑骨前检查」节点；本地模型填 mode
+
+**35_Tripo_绑定加预设动作**
+- 路径：`model3d/tripo/35_Tripo_绑定加预设动作.json`
+- 参数：—
+- 说明：绑骨 → 预设动作（绑骨 25 credits；动作 10 credits/条，批量最多 5 条）。
+
 ### video（8）
 
 **19_方舟Seedance_机器人图生视频**
@@ -283,25 +298,25 @@
 - 参数：—
 - 说明：配置部署插件目录中的 ark.local.json，填API Key并在方舟开通模型；模型留空使用配置。确认后打开 enable_api。密钥不要填进画布。参考图会上传到火山方舟，调用使用方舟账户额度。
 
-**12_LTX23_有声视频**  ⚠️ 缺模型
+**12_LTX23_有声视频**
 - 路径：`video/ltx/12_LTX23_有声视频.json`
 - 参数：ltx-2.3-22b-dev-fp8 · 320 帧
 - 模型：gemma_3_12B_it_fp4_mixed.safetensors、ltx-2.3-22b-dev-fp8.safetensors、ltx-2.3-spatial-upscaler-x2-1.1.safetensors、ltx_2.3_22b_distilled_1.1_lora_dynamic_fro09_avg_rank_111_bf16.safetensors
 - 说明：LTX 2.3 FP8 + 蒸馏LoRA：默认640×384、49帧、24fps，约2秒，联合生成画面与声音。提示词同时描述动作、镜头和声音。先320×192生成，再通过潜空间放大与3步细化得到640×384，以控制显存。不要直接设置长片或
 
-**03_Wan22_文生视频**  ⚠️ 缺模型
+**03_Wan22_文生视频**
 - 路径：`video/wan/03_Wan22_文生视频.json`
 - 参数：wan2.2_ti2v_5B_fp16 · 20 步 · uni_pc
 - 模型：umt5_xxl_fp8_e4m3fn_scaled.safetensors、wan2.2_ti2v_5B_fp16.safetensors、wan2.2_vae.safetensors
 - 说明：本机视频工作流
 
-**04_Wan22_图生视频**  ⚠️ 缺模型
+**04_Wan22_图生视频**
 - 路径：`video/wan/04_Wan22_图生视频.json`
 - 参数：wan2.2_ti2v_5B_fp16 · 20 步 · uni_pc
 - 模型：umt5_xxl_fp8_e4m3fn_scaled.safetensors、wan2.2_ti2v_5B_fp16.safetensors、wan2.2_vae.safetensors
 - 说明：本机视频工作流
 
-**11_Wan22_14B_图生视频**  ⚠️ 缺模型
+**11_Wan22_14B_图生视频**
 - 路径：`video/wan/11_Wan22_14B_图生视频.json`
 - 参数：wan2.2_i2v_high_noise_14B_fp8_scaled
 - 模型：umt5_xxl_fp8_e4m3fn_scaled.safetensors、wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors、wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors、wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors、wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors、wan_2.1_vae.safetensors
@@ -317,16 +332,4 @@
 
 | 工作流 | 缺的模型 |
 |---|---|
-| `image/api/15_通用API提示词_ZImage文生图.json` | z_image_turbo_bf16.safetensors、qwen_3_4b.safetensors、ae.safetensors |
-| `image/flux/09_Flux2Klein_快速文生图.json` | flux-2-klein-4b-fp8.safetensors、qwen_3_4b.safetensors、flux2-vae.safetensors |
-| `image/flux/10_Flux2Klein_指令改图.json` | flux-2-klein-4b-fp8.safetensors、qwen_3_4b.safetensors、flux2-vae.safetensors |
-| `image/sdxl/01_SDXL_文生图.json` | sd_xl_base_1.0.safetensors |
-| `image/sdxl/02_SDXL_图生图.json` | sd_xl_base_1.0.safetensors |
-| `image/sdxl/16_SDXL_我的人物形象_参考照片.json` | sd_xl_base_1.0.safetensors |
-| `image/sdxl/17_SDXL_机器人重新设计_双强度对比.json` | sd_xl_base_1.0.safetensors |
-| `image/zimage/05_ZImageTurbo_快速文生图.json` | z_image_turbo_bf16.safetensors、qwen_3_4b.safetensors、ae.safetensors |
-| `model3d/hunyuan/13_Hunyuan3D21_图片生成3D模型.json` | hunyuan_3d_v2.1.safetensors |
-| `video/ltx/12_LTX23_有声视频.json` | ltx-2.3-22b-dev-fp8.safetensors、ltx_2.3_22b_distilled_1.1_lora_dynamic_fro09_avg_rank_111_bf16.safetensors、gemma_3_12B_it_fp4_mixed.safetensors、ltx-2.3-spatial-upscaler-x2-1.1.safetensors |
-| `video/wan/03_Wan22_文生视频.json` | wan2.2_ti2v_5B_fp16.safetensors、wan2.2_vae.safetensors |
-| `video/wan/04_Wan22_图生视频.json` | wan2.2_ti2v_5B_fp16.safetensors、wan2.2_vae.safetensors |
-| `video/wan/11_Wan22_14B_图生视频.json` | wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors、wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors、wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors、wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors |
+| `identity/tt-ip-写实版/10_SDXL_LoRA_四套.json` | turingteacher_v002_quick.safetensors |

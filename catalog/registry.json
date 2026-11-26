@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "generated_at": "2026-11-18T14:51:00.234Z",
-  "source": "E:\\Private\\AIDev\\TECH-COMFY-001_comfyui-workflows\\workflows",
-  "count": 52,
-  "missing_model_count": 13,
+  "generated_at": "2026-11-26T16:57:56.886Z",
+  "source": "E:\\RAE_ToolRoot\\comfyui\\ComfyUI_windows_portable\\ComfyUI\\user\\default\\workflows",
+  "count": 55,
+  "missing_model_count": 1,
   "undocumented_count": 0,
   "workflows": [
     {
@@ -17,8 +17,8 @@
       "description": "# ACE-Step 1.0 · 10 秒纯音乐\n\n1. 确认模型为 `ace_step_v1_3.5b.safetensors`，放在 `models/checkpoints/`。\n2. 修改 tags 可改变乐器和曲风；保留 `[instrumental]` 可生成纯音乐。\n3. Ctrl+Enter 开始生成，结果保存到 `output/audio/`，格式为 FLAC。\n\n默认：10 秒、30 步、CFG 5、Euler / simple、固定 seed。测试通路可用配套 4 步 API；4 步结果不代表正常生成质量。\n\n[官方教程](https://docs.comfy.org/zh-CN/tutorials/audio/ace-step/ace-step-v1) · [官方模型](https://huggingface.co/Comfy-Org/ACE-Step_ComfyUI_repackaged)\n\n模型许可证：Apache-2.0。工作流仅使用 ComfyUI 原生节点。",
       "has_description": true,
       "version": null,
-      "sha256": "13af553fca09335b052f3215fd75c17765f844c66423c2dada3155f8bdea9eec",
-      "bytes": 12450,
+      "sha256": "3cfb37a3ac02fbdbd90417568ca20c5c87eab433b4eed9af247d888decc5f546",
+      "bytes": 11801,
       "node_count": 12,
       "node_types": [
         "KSampler",
@@ -60,8 +60,8 @@
       "description": "# 01_写实版_基准脸_v001\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 RealVisXL_V5.0_fp16.safetensors · 896x1152 · 30 步 · dpmpp_2m_sde\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": "v001",
-      "sha256": "c7647ec8a84f7f84e5afe39abe9c018e032f91f5356a42cc4abcd495c4a0f8aa",
-      "bytes": 9143,
+      "sha256": "7a3bd4768f6e951f36719dcf3cda6dfead3a02562cca7305dc93c568d836b336",
+      "bytes": 8723,
       "node_count": 8,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -98,8 +98,8 @@
       "description": "# 01_写实版_基准脸_v002\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 RealVisXL_V5.0_fp16.safetensors · 896x1152 · 30 步 · dpmpp_2m_sde\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": "v002",
-      "sha256": "ea9fe8e1f26cacd017ccdf51838a69ea105c6c9a1ffe3814b8dce728793ade15",
-      "bytes": 9203,
+      "sha256": "673a898ad307592573fa28e3f39e281a03b0100bec6e117beba578a622d7571f",
+      "bytes": 8783,
       "node_count": 8,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -136,8 +136,8 @@
       "description": "# 02_写实版_Apose全身_v001\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 RealVisXL_V5.0_fp16.safetensors · 832x1216 · 30 步 · dpmpp_2m_sde\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": "v001",
-      "sha256": "94c3993d97db8af28f06126886a0464a26ffca996f8051f83d167a21c6ef3e14",
-      "bytes": 12640,
+      "sha256": "4c12b06f5d9bcc761ba6686c5fac4b60926d4971201561bdf721935d4eb5ccbb",
+      "bytes": 12050,
       "node_count": 11,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -178,8 +178,8 @@
       "description": "# 02_写实版_Apose全身_v002\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 RealVisXL_V5.0_fp16.safetensors · 832x1216 · 30 步 · dpmpp_2m_sde\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": "v002",
-      "sha256": "0b09bce2c7e42b5fe103f3bc095baa82d6fbf1ba8e6417de4dca42ab50968c0c",
-      "bytes": 12979,
+      "sha256": "061477e828b1bcf28c2e07363dd0793a7f244c2623f213179d2f0bddbe7bb71b",
+      "bytes": 12375,
       "node_count": 11,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -220,8 +220,8 @@
       "description": "# 03_写实版_Apose三套穿搭_v001\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 RealVisXL_V5.0_fp16.safetensors · 832x1216 · 30 步 · dpmpp_2m_sde\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": "v001",
-      "sha256": "278952338a7e31585c242aadd68586f3a70929bd2ec48c15ec64cb5706a2f58b",
-      "bytes": 62289,
+      "sha256": "9facd1544412de62238c783af27ae6b1ad299d9399d0eadef7f03796c057eb5c",
+      "bytes": 59256,
       "node_count": 46,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -262,8 +262,8 @@
       "description": "# 03_写实版_Apose三套穿搭_v002\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 RealVisXL_V5.0_fp16.safetensors · 832x1216 · 30 步 · dpmpp_2m_sde\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": "v002",
-      "sha256": "baed9388d80bcdf7b5765d9e3c268aa0da6917db0ef144c304f9d0c8c9d2e95c",
-      "bytes": 64607,
+      "sha256": "c8112272c69de0044ed05cc1440acc45bc0c0cabade54535896c5c240e064ba3",
+      "bytes": 61462,
       "node_count": 46,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -304,8 +304,8 @@
       "description": "# 04_写实版_封面构图_v001\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 RealVisXL_V5.0_fp16.safetensors · 896x1152 · 30 步 · dpmpp_2m_sde\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": "v001",
-      "sha256": "3736dec42ce50c39b77f24827acaed2fdb3fff8542b349618f97b945892f09bf",
-      "bytes": 14073,
+      "sha256": "9cc5dbbb45b0d49a2b0f005cf7344c4fcd6f29b212d05591796b7c5cd5223611",
+      "bytes": 13367,
       "node_count": 13,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -342,8 +342,8 @@
       "description": "# 04_写实版_封面构图_v002\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 RealVisXL_V5.0_fp16.safetensors · 896x1152 · 30 步 · dpmpp_2m_sde\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": "v002",
-      "sha256": "a6b7570c967c95e862ea0e29e7fbde927fcd159707d7ba406c22010ccac7c2eb",
-      "bytes": 14133,
+      "sha256": "36b56bd2a1026281a3825dce3b93bf55d22eb8437d084d1f785983fc9ff77370",
+      "bytes": 13427,
       "node_count": 13,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -380,8 +380,8 @@
       "description": "# 05_写实版_放大修图\n\n- 归类：identity / tt-ip-写实版\n- 参数：未从连线读到关键参数\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": null,
-      "sha256": "55366bb3eab1223debec34f37692f3b5881f7499681fd62cfad736285f4c7b92",
-      "bytes": 5150,
+      "sha256": "ec1e743505ea83c16241c8b579f2fdd6f5786827cc93b9cbce66d028b8310033",
+      "bytes": 4879,
       "node_count": 6,
       "node_types": [
         "LoadImage",
@@ -417,8 +417,8 @@
       "description": "# 06_写实版_照片一致性_v001\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 RealVisXL_V5.0_fp16.safetensors · 896x1152 · 30 步 · dpmpp_2m_sde\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": "v001",
-      "sha256": "8fa072b1fab0159eca46d35ce38f98eb89d40706c4080a6b66dd6dcf2f6cca19",
-      "bytes": 13023,
+      "sha256": "60ff1274099ae770795c59fe57a210ea3c5fc5bbeb2cdacd18016b9ac47aec93",
+      "bytes": 12394,
       "node_count": 12,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -461,8 +461,8 @@
       "description": "# 06_写实版_照片一致性_v002\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 RealVisXL_V5.0_fp16.safetensors · 896x1152 · 30 步 · dpmpp_2m_sde\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": "v002",
-      "sha256": "87a2640af289effff7b443eb461ea79e07715184fd46aeb69bd68c295023ee94",
-      "bytes": 13083,
+      "sha256": "bd0fd7fac3fb850cf387713a39c18c421996c11814cd1c987003084fc1c0c645",
+      "bytes": 12454,
       "node_count": 12,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -505,8 +505,8 @@
       "description": "# 07_Flux_四套穿搭_v001\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 flux1-dev-fp8.safetensors · 832x1216 · 24 步 · euler\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": "v001",
-      "sha256": "0a2b5b6499d4b47cf180b9bc4bea98159687faabd48f7f77997d53c189ec23f4",
-      "bytes": 53331,
+      "sha256": "a9cad12c351d373c8e34f12ba8b7efbbdeeaba868d1e47ad04cf74650a74dea3",
+      "bytes": 50770,
       "node_count": 44,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -544,8 +544,8 @@
       "description": "# 07_Flux_四套穿搭_v002\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 flux1-dev-fp8.safetensors · 832x1216 · 24 步 · euler\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": "v002",
-      "sha256": "7e001c80455637187a4e475006ded4d1e8cb286d1e7883a99ae6e278411e59c9",
-      "bytes": 54019,
+      "sha256": "264c6f0bc9f23e55059d27260c9bab714e896730b7f338d74e23dc489db3b414",
+      "bytes": 51458,
       "node_count": 44,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -583,8 +583,8 @@
       "description": "# 08_Flux_四套_锁姿势\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 flux1-dev-fp8.safetensors · 832x1216 · 24 步 · euler\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": null,
-      "sha256": "ae37db5ec37487ed2158af10cd99f79dffa60824a93c7798e2c6cd2c946e72ce",
-      "bytes": 37604,
+      "sha256": "e4ec9ea18d6ca04b5134dba0b9789aa585f138ca454af26bd4fdeb4e77a4973b",
+      "bytes": 35719,
       "node_count": 30,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -626,8 +626,8 @@
       "description": "# 09_SDXL_四套_锁脸锁姿势\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 RealVisXL_V5.0_fp16.safetensors · 832x1216 · 30 步 · dpmpp_2m_sde\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": null,
-      "sha256": "2e095b5552bcf103b7a49e5afad12d4754c8a51c47d998356447fb60a57857a2",
-      "bytes": 39141,
+      "sha256": "6bf0ab8c2e0507c4807b0497ceb4417cd17fc49dfe8ac1e437257b885507349d",
+      "bytes": 37238,
       "node_count": 30,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -673,8 +673,8 @@
       "description": "# 10_SDXL_LoRA_四套\n\n- 归类：identity / tt-ip-写实版\n- 参数：底模 RealVisXL_V5.0_fp16.safetensors · 832x1216 · 26 步 · dpmpp_2m_sde\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": null,
-      "sha256": "b3f5eb2746a35d0b4a1e56991960635caad00ed5cf82c78d2a615de11dca8d0d",
-      "bytes": 36424,
+      "sha256": "15aa28b9bc09f5dbd1b0a077130298a09be758836904f1ebb1fd6d8967c10c8a",
+      "bytes": 34661,
       "node_count": 27,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -694,7 +694,9 @@
         "controlnet-openpose-sdxl-1.0.safetensors",
         "turingteacher_v002_quick.safetensors"
       ],
-      "missing_models": [],
+      "missing_models": [
+        "turingteacher_v002_quick.safetensors"
+      ],
       "params": {
         "model": "RealVisXL_V5.0_fp16.safetensors",
         "resolution": "832x1216",
@@ -717,8 +719,8 @@
       "description": "# 图灵老师 · 写实人物设定 v001\n已绑定本人本轮提供的正面 + 两侧近期照片，只在本机 ComfyUI 处理。\n1. 默认先生成一张正面半身身份候选；无边框眼镜是本人要求的设计变化。\n2. 右侧与原图核对五官、发际线、眼镜、体态。本人确认后再做角度、服装、表情与场景。\n3. 每次只改一个变量；阶段B/C任务段在下方，替换STAGE A段，保留IDENTITY段。\n4. 默认8步、CFG 1、固定种子42；resolution=1024表示约1MP，并保留第一张参考比例。\n结果只写本机ComfyUI temp；要保留请及时保存到指定待审核候选位置。不会自动成为身份定稿或发布素材。\n不含FaceID/人物LoRA/数字人驱动，不保证同脸。工程使用说明含模型条款事实与本轮适用范围。",
       "has_description": true,
       "version": "v001",
-      "sha256": "8d9d58814c68152f73e14ca98c1a27b973411a193c1f3e76cabff9fc92d5c707",
-      "bytes": 22145,
+      "sha256": "470fcabb949a04f138819771ed32fb82eccef8ad32eddde1b9761a0e814fb797",
+      "bytes": 21161,
       "node_count": 20,
       "node_types": [
         "UNETLoader",
@@ -851,8 +853,8 @@
       "description": "# 14_通用API提示词_预览\n\n- 归类：image / api\n- 参数：未从连线读到关键参数\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": null,
-      "sha256": "8597d9fe12a8f0a2dcb8c903883ce4aea0126a6a2b1bb3816b96d40f631832a9",
-      "bytes": 2895,
+      "sha256": "9b8b8d9256cc85db8785aa80493a5934914d72aa9b803e1bfe42691acb00b605",
+      "bytes": 2761,
       "node_count": 3,
       "node_types": [
         "UniversalPrompter",
@@ -906,11 +908,7 @@
         "qwen_3_4b.safetensors",
         "z_image_turbo_bf16.safetensors"
       ],
-      "missing_models": [
-        "z_image_turbo_bf16.safetensors",
-        "qwen_3_4b.safetensors",
-        "ae.safetensors"
-      ],
+      "missing_models": [],
       "params": {
         "model": "z_image_turbo_bf16.safetensors",
         "resolution": "1024x1024",
@@ -1025,11 +1023,7 @@
         "flux2-vae.safetensors",
         "qwen_3_4b.safetensors"
       ],
-      "missing_models": [
-        "flux-2-klein-4b-fp8.safetensors",
-        "qwen_3_4b.safetensors",
-        "flux2-vae.safetensors"
-      ],
+      "missing_models": [],
       "params": {
         "model": "flux-2-klein-4b-fp8.safetensors",
         "resolution": null,
@@ -1080,11 +1074,7 @@
         "flux2-vae.safetensors",
         "qwen_3_4b.safetensors"
       ],
-      "missing_models": [
-        "flux-2-klein-4b-fp8.safetensors",
-        "qwen_3_4b.safetensors",
-        "flux2-vae.safetensors"
-      ],
+      "missing_models": [],
       "params": {
         "model": "flux-2-klein-4b-fp8.safetensors",
         "resolution": null,
@@ -1285,8 +1275,8 @@
       "description": "# 22_SD15_文生图\n\n- 归类：image / sd15\n- 参数：底模 v1-5-pruned-emaonly-fp16.safetensors · 512x512 · 20 步 · euler\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": null,
-      "sha256": "69f6b65955ccf6a80cbe5316946faffa785e9a064c079b436ebe434349ba9622",
-      "bytes": 12389,
+      "sha256": "62e726760b536c0104019d54edf60f4a021b0d54398a446f5538afd7804bf6e3",
+      "bytes": 11803,
       "node_count": 8,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -1323,8 +1313,8 @@
       "description": "# 01_SDXL_文生图\n\n- 归类：image / sdxl\n- 参数：底模 sd_xl_base_1.0.safetensors · 1024x1024 · 25 步 · dpmpp_2m\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": null,
-      "sha256": "3fe30d02a28d10cf8ee5c58ea97fcfa07ee8e5570bd67e822d504e43ddd7dd1c",
-      "bytes": 7313,
+      "sha256": "9a6bccb498e3cab6de9d590e2984b7a058777e7bdd560e850d803e122c3fd338",
+      "bytes": 6913,
       "node_count": 8,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -1338,9 +1328,7 @@
       "models": [
         "sd_xl_base_1.0.safetensors"
       ],
-      "missing_models": [
-        "sd_xl_base_1.0.safetensors"
-      ],
+      "missing_models": [],
       "params": {
         "model": "sd_xl_base_1.0.safetensors",
         "resolution": "1024x1024",
@@ -1363,8 +1351,8 @@
       "description": "# 02_SDXL_图生图\n\n- 归类：image / sdxl\n- 参数：底模 sd_xl_base_1.0.safetensors · 25 步 · dpmpp_2m\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": null,
-      "sha256": "caf2b3a6a77bef9e3e691c15dd3ddd05c8fa66389f50e7c74ff2f13132bb91bc",
-      "bytes": 9134,
+      "sha256": "bfc20fd3cb9821a0c9548d2247c9edcb9f8b40b5025cc8a83a0f1fff6b0bb9d5",
+      "bytes": 8623,
       "node_count": 10,
       "node_types": [
         "CheckpointLoaderSimple",
@@ -1380,9 +1368,7 @@
       "models": [
         "sd_xl_base_1.0.safetensors"
       ],
-      "missing_models": [
-        "sd_xl_base_1.0.safetensors"
-      ],
+      "missing_models": [],
       "params": {
         "model": "sd_xl_base_1.0.safetensors",
         "resolution": null,
@@ -1423,9 +1409,7 @@
       "models": [
         "sd_xl_base_1.0.safetensors"
       ],
-      "missing_models": [
-        "sd_xl_base_1.0.safetensors"
-      ],
+      "missing_models": [],
       "params": {
         "model": "sd_xl_base_1.0.safetensors",
         "resolution": null,
@@ -1466,9 +1450,7 @@
       "models": [
         "sd_xl_base_1.0.safetensors"
       ],
-      "missing_models": [
-        "sd_xl_base_1.0.safetensors"
-      ],
+      "missing_models": [],
       "params": {
         "model": "sd_xl_base_1.0.safetensors",
         "resolution": null,
@@ -1512,11 +1494,7 @@
         "qwen_3_4b.safetensors",
         "z_image_turbo_bf16.safetensors"
       ],
-      "missing_models": [
-        "z_image_turbo_bf16.safetensors",
-        "qwen_3_4b.safetensors",
-        "ae.safetensors"
-      ],
+      "missing_models": [],
       "params": {
         "model": "z_image_turbo_bf16.safetensors",
         "resolution": "1024x1024",
@@ -1558,9 +1536,7 @@
       "models": [
         "hunyuan_3d_v2.1.safetensors"
       ],
-      "missing_models": [
-        "hunyuan_3d_v2.1.safetensors"
-      ],
+      "missing_models": [],
       "params": {
         "model": null,
         "resolution": null,
@@ -1817,6 +1793,112 @@
       "status": "Candidate"
     },
     {
+      "workflow_id": "model3d-tripo-33_tripo_p2四边面生成",
+      "path": "model3d/tripo/33_Tripo_P2四边面生成.json",
+      "category": "model3d",
+      "subcategory": "tripo",
+      "name": "33_Tripo_P2四边面生成",
+      "format": "ui",
+      "title": "P2（P2-20260801）原生四边面：面向绑定与实时管线，三角面 ≤50,000 / 四边面 ≤25,000。计费：无贴图 100、标准贴图 110、高清 120、8K 130 credits（约 ¥7–9.1，是 H3.1 的 3–5",
+      "description": "P2（P2-20260801）原生四边面：面向绑定与实时管线，三角面 ≤50,000 / 四边面 ≤25,000。计费：无贴图 100、标准贴图 110、高清 120、8K 130 credits（约 ¥7–9.1，是 H3.1 的 3–5 倍）。\n建议顺序：先用 27/26（H3.1）验证轮廓与构图，再用本模板出可绑定版本；quad=true 时 face_limit 上限 25,000。多视图版本把本节点的 image 换成 28 的 images 链即可。enable_api 确认参数与预算后再打开。",
+      "has_description": true,
+      "version": null,
+      "sha256": "e5e10d8575e7a0204f0236fd617fa4d6f9b2afc56a61973bb9625f5abab18b04",
+      "bytes": 5876,
+      "node_count": 7,
+      "node_types": [
+        "MarkdownNote",
+        "LoadImage",
+        "TTTripoImageTo3D",
+        "TTTripoFetch",
+        "PreviewImage",
+        "PreviewAny"
+      ],
+      "models": [],
+      "missing_models": [],
+      "params": {
+        "model": null,
+        "resolution": null,
+        "steps": null,
+        "sampler": null,
+        "frames": null,
+        "fps": null
+      },
+      "parse_error": null,
+      "status": "Candidate"
+    },
+    {
+      "workflow_id": "model3d-tripo-34_tripo_绑骨",
+      "path": "model3d/tripo/34_Tripo_绑骨.json",
+      "category": "model3d",
+      "subcategory": "tripo",
+      "name": "34_Tripo_绑骨",
+      "format": "ui",
+      "title": "对已有模型自动绑骨（约 25 credits，约 30 秒）。task_id 可粘贴（生成任务 UUID / file_token / 公网 URL），也可把 27/33 的 task_id 输出连到「绑骨前检查」节点；本地模型填 mode",
+      "description": "对已有模型自动绑骨（约 25 credits，约 30 秒）。task_id 可粘贴（生成任务 UUID / file_token / 公网 URL），也可把 27/33 的 task_id 输出连到「绑骨前检查」节点；本地模型填 model_path（GLB/FBX/OBJ/STL，≤150MB）。\n顺序：先跑免费的绑骨前检查拿推荐 rig_type，确认 riggable=true 再开绑骨的 enable_api。spec 默认 mixamo（Blender / Kimodo / UE / Unity / VRM 通用）。",
+      "has_description": true,
+      "version": null,
+      "sha256": "a685812f9877d5dbe7ada5376f98cebc8a5808a94c9e718d3fbff02e20744108",
+      "bytes": 6031,
+      "node_count": 7,
+      "node_types": [
+        "MarkdownNote",
+        "TTTripoRigCheck",
+        "TTTripoRig",
+        "TTTripoFetch",
+        "PreviewImage",
+        "PreviewAny"
+      ],
+      "models": [],
+      "missing_models": [],
+      "params": {
+        "model": null,
+        "resolution": null,
+        "steps": null,
+        "sampler": null,
+        "frames": null,
+        "fps": null
+      },
+      "parse_error": null,
+      "status": "Candidate"
+    },
+    {
+      "workflow_id": "model3d-tripo-35_tripo_绑定加预设动作",
+      "path": "model3d/tripo/35_Tripo_绑定加预设动作.json",
+      "category": "model3d",
+      "subcategory": "tripo",
+      "name": "35_Tripo_绑定加预设动作",
+      "format": "ui",
+      "title": "绑骨 → 预设动作（绑骨 25 credits；动作 10 credits/条，批量最多 5 条）。",
+      "description": "绑骨 → 预设动作（绑骨 25 credits；动作 10 credits/条，批量最多 5 条）。\n动画节点 input 必须是**已绑骨**的任务 ID：本模板用「自动绑骨」的输出直连。v3.0 绑骨可用 11 条人形预设（idle/walk/run/dive/climb/jump/slash/shoot/hurt/fall/turn）；v1.0 绑骨另有 90+ 条 preset:biped:*。\nanimate_in_place 默认开（原地播放、引擎友好）；要保留根位移做镜头运动时关掉。fetch 下载的是带动画 GLB/FBX（export_with_geometry 关掉则只有动画轨道）。",
+      "has_description": true,
+      "version": null,
+      "sha256": "17542b720cfbb6efb5f277e8fb78d4f10bbd790c7acf7da33c781a49ff6dd1ae",
+      "bytes": 7123,
+      "node_count": 8,
+      "node_types": [
+        "MarkdownNote",
+        "TTTripoRigCheck",
+        "TTTripoRig",
+        "TTTripoAnimate",
+        "TTTripoFetch",
+        "PreviewImage",
+        "PreviewAny"
+      ],
+      "models": [],
+      "missing_models": [],
+      "params": {
+        "model": null,
+        "resolution": null,
+        "steps": null,
+        "sampler": null,
+        "frames": null,
+        "fps": null
+      },
+      "parse_error": null,
+      "status": "Candidate"
+    },
+    {
       "workflow_id": "video-ark-19_方舟seedance_机器人图生视频",
       "path": "video/ark/19_方舟Seedance_机器人图生视频.json",
       "category": "video",
@@ -1962,12 +2044,7 @@
         "ltx-2.3-spatial-upscaler-x2-1.1.safetensors",
         "ltx_2.3_22b_distilled_1.1_lora_dynamic_fro09_avg_rank_111_bf16.safetensors"
       ],
-      "missing_models": [
-        "ltx-2.3-22b-dev-fp8.safetensors",
-        "ltx_2.3_22b_distilled_1.1_lora_dynamic_fro09_avg_rank_111_bf16.safetensors",
-        "gemma_3_12B_it_fp4_mixed.safetensors",
-        "ltx-2.3-spatial-upscaler-x2-1.1.safetensors"
-      ],
+      "missing_models": [],
       "params": {
         "model": "ltx-2.3-22b-dev-fp8.safetensors",
         "resolution": null,
@@ -2012,10 +2089,7 @@
         "wan2.2_ti2v_5B_fp16.safetensors",
         "wan2.2_vae.safetensors"
       ],
-      "missing_models": [
-        "wan2.2_ti2v_5B_fp16.safetensors",
-        "wan2.2_vae.safetensors"
-      ],
+      "missing_models": [],
       "params": {
         "model": "wan2.2_ti2v_5B_fp16.safetensors",
         "resolution": null,
@@ -2060,10 +2134,7 @@
         "wan2.2_ti2v_5B_fp16.safetensors",
         "wan2.2_vae.safetensors"
       ],
-      "missing_models": [
-        "wan2.2_ti2v_5B_fp16.safetensors",
-        "wan2.2_vae.safetensors"
-      ],
+      "missing_models": [],
       "params": {
         "model": "wan2.2_ti2v_5B_fp16.safetensors",
         "resolution": null,
@@ -2112,12 +2183,7 @@
         "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
         "wan_2.1_vae.safetensors"
       ],
-      "missing_models": [
-        "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
-        "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
-        "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
-        "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors"
-      ],
+      "missing_models": [],
       "params": {
         "model": "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
         "resolution": null,
@@ -2140,8 +2206,8 @@
       "description": "# 23_Wan21_13B_文生视频\n\n- 归类：video / wan\n- 参数：底模 wan2.1_t2v_1.3B_fp16.safetensors · 20 步 · uni_pc · 416 帧\n- 说明：本条为 2026-11-16 迁入的既有工作流，画布原先没有说明。\n 上面的参数由节点连线自动读取；用途请看文件名，实际用法以连线为准。\n 需要补充准确用法时，直接改这条说明并重跑 catalog。",
       "has_description": true,
       "version": null,
-      "sha256": "c1be07e894ce37941ad09dc7d7545a253d5d70d54e53211957c2cd5629b64d26",
-      "bytes": 11079,
+      "sha256": "319cb9fe28af0d3017e6f47773d4715e5b19cfeb85c5f00efad0fab37ca0b8f8",
+      "bytes": 10502,
       "node_count": 11,
       "node_types": [
         "CLIPLoader",

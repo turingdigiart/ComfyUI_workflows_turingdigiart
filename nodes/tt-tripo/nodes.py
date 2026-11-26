@@ -1,12 +1,20 @@
-"""tt-tripo：机构自研 Tripo API 调用节点（文生 / 图生 / 多视图生 3D）。
+"""tt-tripo：机构自研 Tripo API 调用节点（3D 生成 / 后处理 / 绑骨 / 动画）。
 
-四个节点：
+十二个节点：
 - TTTripoSubmit：POST /generation/text-to-model 提交生成任务（enable_api 默认关，防误扣费）。
 - TTTripoImageTo3D：IMAGE → 上传 /files → POST /generation/image-to-model（input=file_token）。
 - TTTripoMultiviewTo3D：2–4 张视图（连接顺序=front/left/back/right）→ 逐张上传 → POST /generation/multiview-to-model（inputs 用 view-key 格式）。
+- TTTripoRigCheck：POST /animations/rig-check（免费）→ 轮询到结果，输出可绑性与推荐 rig_type，输入源原样透传。
+- TTTripoRig：POST /animations/rig（约 25 credits）→ 自动绑骨，spec 默认 mixamo（可 tripo/actorcore/unity/unreal/vrm）。
+- TTTripoAnimate：POST /animations/retarget（约 10 credits/条，最多 5 条）→ 预设动作应用到绑骨模型，默认原地播放。
 - TTTripoFetch：GET /tasks/{task_id} 轮询取回，下载 GLB 与渲染预览图，不自动重试提交（防重复计费）。
   - OUTPUT_NODE=True：图以它收尾，输出（task_id/路径/状态）进入 /history 可取证；
   - 每次执行把 {task_id, status, model_path, preview_path, error, ts} 写入 output/Tripo/<task_id>.meta.json。
+- TTTripoConvert / TTTripoRetopo / TTTripoSmartUV / TTTripoSegment / TTTripoMeshComplete：后处理阶段开关节点
+  （enable_api=false 时透传跳过、不报错、不联网），产物 task_id 继续交给 Fetch 取回。
+
+生成节点扩展参数（P2 / H3.1 共用，按非默认值才写进请求体）：quad、texture_quality、delight、auto_size、texture_seed。
+模型下拉：v3.1-20260211（默认）/ v3.0-20250812 / v2.5-20250123 / P2-20260801（原生四边面，100–130 credits）。
 
 配置：插件目录 tripo.local.json（schema 见 tripo.local.json.example）；环境变量 TRIPO_API_KEY 优先。
 Key 管理遵循 DEC-ORG-094「本机配置 + 中控只验证约束」：不入画布、不入同步盘。
@@ -42,7 +50,30 @@ DEFAULT_CONFIG = {
     "poll_interval": 5,
 }
 
-MODEL_OPTIONS = ["v3.1-20260211", "v3.0-20250812", "v2.5-20250123"]
+MODEL_OPTIONS = ["v3.1-20260211", "v3.0-20250812", "v2.5-20250123", "P2-20260801"]
+# P2 = 原生四边面（tri ≤50k / quad ≤25k），面向绑定与实时管线；默认仍停在 H3.1，避免手滑跑贵 5 倍的档
+MODEL_P2 = "P2-20260801"
+TEXTURE_QUALITY = ["standard", "detailed", "extreme", "fast"]
+
+
+def _gen_extra(payload, quad, texture_quality, delight, auto_size, texture_seed):
+    """生成节点的扩展参数：只在非默认值时写进请求体，避免给 H 系列塞无关键。
+    - quad：H3.1 输出四边面 FBX（需 face_limit）；P2 输出四边面网格。
+    - texture_quality：standard / detailed / extreme(8K) / fast（fast 仅贴图 v3.5 可用）。
+    - delight：贴图前去参考图光照；auto_size：按真实世界尺寸（米）缩放。
+    - texture_seed：0=不传，只换贴图不换几何。"""
+    if quad:
+        payload["quad"] = True
+    tq = str(texture_quality or "standard")
+    if tq != "standard":
+        payload["texture_quality"] = tq
+    if delight:
+        payload["delight"] = True
+    if auto_size:
+        payload["auto_size"] = True
+    if int(texture_seed or 0) > 0:
+        payload["texture_seed"] = int(texture_seed)
+    return payload
 
 
 def _load_config():
@@ -342,6 +373,51 @@ def _upload_image(cfg, tensor):
             pass
 
 
+def _upload_model(cfg, path):
+    """本地模型文件 → multipart POST {base}/files → file_token。
+    绑骨 / 重定向等接口的 input 只接受 task_id / file_token / URL，本地 GLB 必须先上传。
+    限制：GLB / FBX / OBJ / STL，单文件 ≤150 MB（平台硬限制）。"""
+    p = os.path.abspath(str(path).strip().strip('"'))
+    if not os.path.isfile(p):
+        raise RuntimeError("模型文件不存在：{0}".format(p))
+    size = os.path.getsize(p)
+    if size > 150 * 1024 * 1024:
+        raise RuntimeError("模型文件 {0:.1f} MB 超过平台 150 MB 上限，请先减面或改用 task_id。".format(size / 1048576.0))
+    ext = os.path.splitext(p)[1].lower()
+    if ext not in (".glb", ".fbx", ".obj", ".stl"):
+        raise RuntimeError("模型格式 {0} 不受支持：仅 GLB / FBX / OBJ / STL。".format(ext or "未知"))
+    with open(p, "rb") as f:
+        r = requests.post(
+            cfg["base_url"].rstrip("/") + "/files",
+            files={"file": (os.path.basename(p), f, "application/octet-stream")},
+            headers={"Authorization": "Bearer " + cfg["api_key"]},
+            timeout=max(int(cfg.get("request_timeout") or 120), 180),
+        )
+    r.raise_for_status()
+    data = r.json()
+    if not isinstance(data, dict) or data.get("code") != 0:
+        code = data.get("code") if isinstance(data, dict) else None
+        msg = (data.get("message") or data.get("msg") or "") if isinstance(data, dict) else ""
+        raise RuntimeError("模型上传失败：code={0} msg={1}".format(code, msg))
+    token = ((data.get("data") or {}).get("file_token") or "").strip()
+    if not token:
+        raise RuntimeError("模型上传失败：响应缺少 file_token。")
+    return token
+
+
+def _resolve_input(cfg, task_id, model_path):
+    """输入源解析：优先本地模型路径（上传 /files），否则解析 task_id/file_token/URL。
+    返回 (src, kind, note)；不合法抛 RuntimeError。"""
+    local = (model_path or "").strip().strip('"')
+    if local:
+        token = _upload_model(cfg, local)
+        return token, "file_token", "本地模型 {0} 已上传".format(os.path.basename(local))
+    src, kind = _source(task_id)
+    if not src:
+        raise RuntimeError("输入源无效或为空：支持生成任务 UUID / file_token / http(s) URL，或在 model_path 填本地模型路径。")
+    return src, kind, ""
+
+
 class TTTripoSubmit:
     """提交文生 3D 任务；enable_api=false 时不发任何网络请求。
     失败时把「ERROR:<原因>」写入 task_id 输出（供 Fetch 透传取证），调用信息保留完整原因。"""
@@ -364,10 +440,16 @@ class TTTripoSubmit:
                 "texture": ("BOOLEAN", {"default": True}),
                 "pbr": ("BOOLEAN", {"default": True}),
                 "seed": ("INT", {"default": 0, "min": 0, "max": 0x7FFFFFFF}),
+                "quad": ("BOOLEAN", {"default": False, "tooltip": "四边面输出：H3.1 出 FBX 四边面（建议同时给 face_limit）；P2 出四边面网格（上限 25k quad）"}),
+                "texture_quality": (TEXTURE_QUALITY, {"default": "standard", "tooltip": "standard/detailed/extreme(8K)/fast；fast 仅贴图 v3.5 可用。选 detailed/extreme 会加收积分"}),
+                "delight": ("BOOLEAN", {"default": False, "tooltip": "贴图前去参考图光照；参考图有强光时建议开"}),
+                "auto_size": ("BOOLEAN", {"default": False, "tooltip": "按真实世界尺寸（米）缩放模型"}),
+                "texture_seed": ("INT", {"default": 0, "min": 0, "max": 0x7FFFFFFF, "tooltip": "0=不传；固定几何、只换贴图时用"}),
             }
         }
 
-    def run(self, enable_api, prompt, model, negative_prompt, face_limit, texture, pbr, seed):
+    def run(self, enable_api, prompt, model, negative_prompt, face_limit, texture, pbr, seed,
+            quad=False, texture_quality="standard", delight=False, auto_size=False, texture_seed=0):
         cfg = _load_config()
         if not enable_api:
             return ("ERROR:enable_api 未开启：未发起任何网络请求。确认参数与预算后打开 enable_api。",
@@ -388,6 +470,7 @@ class TTTripoSubmit:
             payload["negative_prompt"] = negative_prompt.strip()
         if int(seed) != 0:
             payload["model_seed"] = int(seed)
+        _gen_extra(payload, quad, texture_quality, delight, auto_size, texture_seed)
         try:
             data = _request_json(cfg, "POST", "/generation/text-to-model", payload)
         except Exception as e:
@@ -403,8 +486,9 @@ class TTTripoSubmit:
         task_id = ((data.get("data") or {}).get("task_id") or "").strip()
         if not task_id:
             return ("ERROR:提交失败：响应缺少 task_id。", "提交失败：响应缺少 task_id。")
-        info = "已提交：task_id={0}；model={1}；texture={2}；pbr={3}；face_limit={4}；seed={5}（0=不传 model_seed）".format(
-            task_id, model, bool(texture), bool(pbr), int(face_limit), int(seed)
+        info = "已提交：task_id={0}；model={1}；texture={2}；pbr={3}；face_limit={4}；seed={5}（0=不传 model_seed）；quad={6}；texture_quality={7}；delight={8}；auto_size={9}；texture_seed={10}".format(
+            task_id, model, bool(texture), bool(pbr), int(face_limit), int(seed),
+            bool(quad), texture_quality, bool(delight), bool(auto_size), int(texture_seed)
         )
         return (task_id, info)
 
@@ -579,10 +663,16 @@ class TTTripoImageTo3D:
                 "texture_alignment": (["original_image", "geometry"], {"default": "original_image"}),
                 "orientation": (["default", "align_image"], {"default": "default"}),
                 "enable_image_autofix": ("BOOLEAN", {"default": False}),
+                "quad": ("BOOLEAN", {"default": False, "tooltip": "四边面输出：H3.1 出 FBX 四边面；P2 出四边面网格（上限 25k quad）"}),
+                "texture_quality": (TEXTURE_QUALITY, {"default": "standard", "tooltip": "standard/detailed/extreme(8K)/fast；选 detailed/extreme 会加收积分"}),
+                "delight": ("BOOLEAN", {"default": False, "tooltip": "贴图前去参考图光照；照片类参考图建议开"}),
+                "auto_size": ("BOOLEAN", {"default": False, "tooltip": "按真实世界尺寸（米）缩放模型"}),
+                "texture_seed": ("INT", {"default": 0, "min": 0, "max": 0x7FFFFFFF, "tooltip": "0=不传；只换贴图不换几何"}),
             }
         }
 
-    def run(self, image, enable_api, model, face_limit, texture, pbr, texture_alignment, orientation, enable_image_autofix):
+    def run(self, image, enable_api, model, face_limit, texture, pbr, texture_alignment, orientation, enable_image_autofix,
+            quad=False, texture_quality="standard", delight=False, auto_size=False, texture_seed=0):
         cfg = _load_config()
         if not enable_api:
             return ("ERROR:enable_api 未开启：未发起任何网络请求。确认参数与预算后打开 enable_api。",
@@ -604,6 +694,7 @@ class TTTripoImageTo3D:
             "orientation": orientation,
             "enable_image_autofix": bool(enable_image_autofix),
         }
+        _gen_extra(payload, quad, texture_quality, delight, auto_size, texture_seed)
         try:
             data = _request_json(cfg, "POST", "/generation/image-to-model", payload)
         except Exception as e:
@@ -620,8 +711,9 @@ class TTTripoImageTo3D:
         task_id = ((data.get("data") or {}).get("task_id") or "").strip()
         if not task_id:
             return ("ERROR:提交失败：响应缺少 task_id。", "提交失败：响应缺少 task_id。")
-        info = "已提交：task_id={0}；model={1}；texture={2}；pbr={3}；face_limit={4}；texture_alignment={5}；orientation={6}；autofix={7}".format(
-            task_id, model, bool(texture), bool(pbr), int(face_limit), texture_alignment, orientation, bool(enable_image_autofix)
+        info = "已提交：task_id={0}；model={1}；texture={2}；pbr={3}；face_limit={4}；texture_alignment={5}；orientation={6}；autofix={7}；quad={8}；texture_quality={9}；delight={10}；auto_size={11}；texture_seed={12}".format(
+            task_id, model, bool(texture), bool(pbr), int(face_limit), texture_alignment, orientation, bool(enable_image_autofix),
+            bool(quad), texture_quality, bool(delight), bool(auto_size), int(texture_seed)
         )
         return (task_id, info)
 
@@ -649,10 +741,16 @@ class TTTripoMultiviewTo3D:
                 "texture": ("BOOLEAN", {"default": True}),
                 "pbr": ("BOOLEAN", {"default": True}),
                 "orientation": (["default", "align_image"], {"default": "default"}),
+                "quad": ("BOOLEAN", {"default": False, "tooltip": "四边面输出：H3.1 出 FBX 四边面；P2 出四边面网格（上限 25k quad）"}),
+                "texture_quality": (TEXTURE_QUALITY, {"default": "standard", "tooltip": "standard/detailed/extreme(8K)/fast；选 detailed/extreme 会加收积分"}),
+                "delight": ("BOOLEAN", {"default": False, "tooltip": "贴图前去参考图光照"}),
+                "auto_size": ("BOOLEAN", {"default": False, "tooltip": "按真实世界尺寸（米）缩放模型"}),
+                "texture_seed": ("INT", {"default": 0, "min": 0, "max": 0x7FFFFFFF, "tooltip": "0=不传；只换贴图不换几何"}),
             }
         }
 
-    def run(self, images, enable_api, model, face_limit, texture, pbr, orientation):
+    def run(self, images, enable_api, model, face_limit, texture, pbr, orientation,
+            quad=False, texture_quality="standard", delight=False, auto_size=False, texture_seed=0):
         cfg = _load_config()
         # 单 IMAGE 输入承载批次：batch 张量 (B,H,W,C) 按 batch 维拆分；3D 单张包装成列表。
         if not isinstance(images, (list, tuple)):
@@ -682,6 +780,7 @@ class TTTripoMultiviewTo3D:
             "face_limit": int(face_limit),
             "orientation": orientation,
         }
+        _gen_extra(payload, quad, texture_quality, delight, auto_size, texture_seed)
         try:
             data = _request_json(cfg, "POST", "/generation/multiview-to-model", payload)
         except Exception as e:
@@ -698,8 +797,9 @@ class TTTripoMultiviewTo3D:
         task_id = ((data.get("data") or {}).get("task_id") or "").strip()
         if not task_id:
             return ("ERROR:提交失败：响应缺少 task_id。", "提交失败：响应缺少 task_id。")
-        info = "已提交：task_id={0}；views={1}；model={2}；texture={3}；pbr={4}；face_limit={5}；orientation={6}".format(
-            task_id, ",".join(self.VIEW_KEYS[:count]), model, bool(texture), bool(pbr), int(face_limit), orientation
+        info = "已提交：task_id={0}；views={1}；model={2}；texture={3}；pbr={4}；face_limit={5}；orientation={6}；quad={7}；texture_quality={8}；delight={9}；auto_size={10}；texture_seed={11}".format(
+            task_id, ",".join(self.VIEW_KEYS[:count]), model, bool(texture), bool(pbr), int(face_limit), orientation,
+            bool(quad), texture_quality, bool(delight), bool(auto_size), int(texture_seed)
         )
         return (task_id, info)
 
@@ -1065,10 +1165,253 @@ class TTTripoMeshComplete:
         return (cid, info)
 
 
+class TTTripoRigCheck:
+    """绑骨前检查：POST /animations/rig-check（免费 0 credits，异步）。
+    提交后轮询到结果，输出「输入源原样透传 + 可绑性/推荐 rig_type」——这样它能串在生成与绑骨之间而不改变数据流。
+    enable_api=false 时原样透传 task_id、不联网。"""
+
+    CATEGORY = "TT"
+    RETURN_TYPES = ("STRING", "STRING")
+    RETURN_NAMES = ("task_id", "调用信息")
+    FUNCTION = "run"
+    OUTPUT_NODE = False
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "task_id": ("STRING", {"default": "", "tooltip": "生成任务 UUID / file_token / 公网 URL；本地模型改用下面的 model_path"}),
+                "enable_api": ("BOOLEAN", {"default": False, "tooltip": "本接口免费（0 credits）；开启后只做兼容性检查，不产生费用"}),
+                "model_path": ("STRING", {"default": "", "tooltip": "本地模型路径（GLB/FBX/OBJ/STL，≤150MB）；填了优先于 task_id"}),
+                "wait_seconds": ("INT", {"default": 120, "min": 10, "max": 1800}),
+                "poll_interval": ("INT", {"default": 5, "min": 1, "max": 60}),
+            }
+        }
+
+    def run(self, task_id, enable_api, model_path, wait_seconds, poll_interval):
+        cfg = _load_config()
+        if not enable_api:
+            return (task_id, "已跳过（未启用）绑骨前检查：task_id 原样透传，未发起任何网络请求。该接口免费，打开 enable_api 只做兼容性检查。")
+        if not cfg["api_key"]:
+            return ("ERROR:" + _no_key_msg(), _no_key_msg())
+        try:
+            src, _kind, note = _resolve_input(cfg, task_id, model_path)
+        except Exception as e:
+            err = "输入源解析失败：{0}".format(e)
+            return ("ERROR:" + err, err)
+        try:
+            data = _request_json(cfg, "POST", "/animations/rig-check", {"input": src})
+        except Exception as e:
+            err = "绑骨前检查提交失败（网络/配置）：{0}".format(e)
+            return ("ERROR:" + err, err)
+        if not isinstance(data, dict) or data.get("code") != 0:
+            code = data.get("code") if isinstance(data, dict) else None
+            msg = (data.get("message") or data.get("msg") or "") if isinstance(data, dict) else ""
+            err = "绑骨前检查提交失败：code={0} msg={1}".format(code, msg)
+            return ("ERROR:" + err, err)
+        cid = ((data.get("data") or {}).get("task_id") or "").strip()
+        if not cid:
+            return ("ERROR:绑骨前检查提交失败：响应缺少 task_id。", "绑骨前检查提交失败：响应缺少 task_id。")
+        deadline = time.time() + int(wait_seconds)
+        interval = max(1, int(poll_interval))
+        status = "unknown"
+        d = {}
+        while time.time() < deadline:
+            _check_interrupted()
+            try:
+                q = _request_json(cfg, "GET", "/tasks/" + cid)
+            except Exception as e:
+                err = "绑骨前检查查询失败（网络/配置）：{0}".format(e)
+                return ("ERROR:" + err, err)
+            if not isinstance(q, dict) or q.get("code") != 0:
+                code = (q or {}).get("code") if isinstance(q, dict) else None
+                err = "绑骨前检查查询失败：code={0}".format(code)
+                return ("ERROR:" + err, err)
+            d = q.get("data") or {}
+            status = d.get("status") or "unknown"
+            if status == "success":
+                break
+            if status in ("failed", "cancelled", "banned", "expired"):
+                err = "绑骨前检查任务终态 {0}：error_code={1} error_message={2}".format(
+                    status, d.get("error_code"), d.get("error_message", ""))
+                return ("ERROR:" + err, err)
+            _sleep_interruptible(interval)
+        else:
+            return ("ERROR:绑骨前检查等待超时（{0}s）：任务仍为 {1}；可用 check_task_id={2} 再查。".format(int(wait_seconds), status, cid),
+                    "绑骨前检查等待超时（{0}s）：任务仍为 {1}".format(int(wait_seconds), status))
+        out = d.get("output") or {}
+        riggable = out.get("riggable")
+        rig_type = out.get("rig_type") or ""
+        info = "绑骨前检查完成：check_task_id={0}；riggable={1}；推荐骨架={2}；源={3}{4}".format(
+            cid, riggable, rig_type or "未返回", src, ("；" + note) if note else "")
+        if riggable is False:
+            info += "；该模型不可绑骨，建议先修网格或换输出再试"
+        return (src, info)
+
+
+class TTTripoRig:
+    """自动绑骨：POST /animations/rig（约 25 credits，异步）。
+    spec 仅在 rig_type=biped 时生效，默认 mixamo（Blender / Kimodo / UE / Unity / VRM 生态通用）。
+    建议前面接 TTTripoRigCheck 先免费验证兼容性。enable_api=false 时透传跳过。"""
+
+    CATEGORY = "TT"
+    RETURN_TYPES = ("STRING", "STRING")
+    RETURN_NAMES = ("task_id", "调用信息")
+    FUNCTION = "run"
+    OUTPUT_NODE = False
+    RIG_TYPES = ["biped", "quadruped", "hexapod", "octopod", "avian", "serpentine", "aquatic", "others"]
+    SPECS = ["mixamo", "tripo", "actorcore", "unity", "unreal", "vrm"]
+    RIG_MODELS = ["v3.0-20260909", "v2.5-20260210", "v1.0-20240301"]
+    OUT_FORMATS = ["glb", "fbx"]
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "task_id": ("STRING", {"default": "", "tooltip": "生成任务 UUID / file_token / 公网 URL；本地模型改用 model_path"}),
+                "enable_api": ("BOOLEAN", {"default": False}),
+                "model": (cls.RIG_MODELS, {"default": "v3.0-20260909", "tooltip": "人形推荐 v3.0；v1.0 仅双足但支持 90+ 预设动作；v2.5 用于非人形"}),
+                "rig_type": (cls.RIG_TYPES, {"default": "biped", "tooltip": "others 仅 v3.0 支持"}),
+                "spec": (cls.SPECS, {"default": "mixamo", "tooltip": "骨骼规范，仅 biped 生效：mixamo / tripo / actorcore / unity / unreal / vrm"}),
+                "out_format": (cls.OUT_FORMATS, {"default": "glb"}),
+                "model_path": ("STRING", {"default": "", "tooltip": "本地模型路径（≤150MB）；填了优先于 task_id"}),
+            }
+        }
+
+    def run(self, task_id, enable_api, model, rig_type, spec, out_format, model_path):
+        cfg = _load_config()
+        if not enable_api:
+            return (task_id, "已跳过（未启用）绑骨：task_id 原样透传，未发起任何网络请求。打开 enable_api 后本阶段才提交绑骨任务（约 25 credits）。")
+        if not cfg["api_key"]:
+            return ("ERROR:" + _no_key_msg(), _no_key_msg())
+        try:
+            src, _kind, note = _resolve_input(cfg, task_id, model_path)
+        except Exception as e:
+            err = "输入源解析失败：{0}".format(e)
+            return ("ERROR:" + err, err)
+        rt = str(rig_type or "biped")
+        if rt not in self.RIG_TYPES:
+            err = "rig_type 无效：{0}（可选 {1}）。".format(rig_type, "/".join(self.RIG_TYPES))
+            return ("ERROR:" + err, err)
+        fmt = str(out_format or "glb").lower()
+        if fmt not in self.OUT_FORMATS:
+            err = "out_format 无效：{0}（可选 glb/fbx）。".format(out_format)
+            return ("ERROR:" + err, err)
+        payload = {"input": src, "model": model, "rig_type": rt, "out_format": fmt}
+        if rt == "biped":
+            payload["spec"] = spec if spec in self.SPECS else "mixamo"
+        try:
+            data = _request_json(cfg, "POST", "/animations/rig", payload)
+        except Exception as e:
+            err = "绑骨提交失败（网络/配置）：{0}".format(e)
+            return ("ERROR:" + err, err)
+        if not isinstance(data, dict) or data.get("code") != 0:
+            code = data.get("code") if isinstance(data, dict) else None
+            msg = (data.get("message") or data.get("msg") or "") if isinstance(data, dict) else ""
+            err = "绑骨提交失败：code={0} msg={1}".format(code, msg)
+            return ("ERROR:" + err, err)
+        rid = ((data.get("data") or {}).get("task_id") or "").strip()
+        if not rid:
+            return ("ERROR:绑骨提交失败：响应缺少 task_id。", "绑骨提交失败：响应缺少 task_id。")
+        warn = ""
+        if rt == "others" and model != "v3.0-20260909":
+            warn = "；注意 rig_type=others 仅 v3.0 支持"
+        info = "绑骨已提交：源={0}；rig_task_id={1}；model={2}；rig_type={3}；spec={4}（仅 biped 生效）；out_format={5}；预计约 25 credits{6}{7}".format(
+            src, rid, model, rt, payload.get("spec", "—"), fmt, warn, ("；" + note) if note else "")
+        return (rid, info)
+
+
+class TTTripoAnimate:
+    """预设动作：POST /animations/retarget（约 10 credits/条，最多 5 条，异步）。
+    input 必须是**已绑骨**模型的任务 ID；animation（单条）与 animations（逗号分隔批量）二选一。
+    animate_in_place 默认开（原地播放、引擎友好）；要保留根位移做镜头运动时关掉。
+    enable_api=false 时透传跳过。"""
+
+    CATEGORY = "TT"
+    RETURN_TYPES = ("STRING", "STRING")
+    RETURN_NAMES = ("task_id", "调用信息")
+    FUNCTION = "run"
+    OUTPUT_NODE = False
+    OUT_FORMATS = ["glb", "fbx"]
+    BIPED_V30_PRESETS = ["preset:idle", "preset:walk", "preset:run", "preset:dive", "preset:climb",
+                         "preset:jump", "preset:slash", "preset:shoot", "preset:hurt", "preset:fall", "preset:turn"]
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "task_id": ("STRING", {"default": "", "tooltip": "已绑骨模型的 task_id（绑骨任务本身，或在其上继续执行的任务）"}),
+                "enable_api": ("BOOLEAN", {"default": False}),
+                "animation": ("STRING", {"default": "preset:idle", "tooltip": "单条预设，如 preset:idle / preset:walk / preset:run；v1.0 绑骨可用 90+ 条 preset:biped:*"}),
+                "animations": ("STRING", {"default": "", "tooltip": "批量：逗号分隔最多 5 条（如 preset:idle,preset:walk,preset:run）；填了则忽略 animation"}),
+                "out_format": (cls.OUT_FORMATS, {"default": "glb"}),
+                "export_with_geometry": ("BOOLEAN", {"default": True, "tooltip": "关闭则只导出动画，不带几何体"}),
+                "animate_in_place": ("BOOLEAN", {"default": True, "tooltip": "原地播放、去掉根位移（引擎/循环友好）；要保留位移做镜头运动时关掉"}),
+            }
+        }
+
+    def run(self, task_id, enable_api, animation, animations, out_format, export_with_geometry, animate_in_place):
+        cfg = _load_config()
+        if not enable_api:
+            return (task_id, "已跳过（未启用）动画重定向：task_id 原样透传，未发起任何网络请求。打开 enable_api 后本阶段才提交（约 10 credits/条）。")
+        if not cfg["api_key"]:
+            return ("ERROR:" + _no_key_msg(), _no_key_msg())
+        src, kind = _source(task_id)
+        if not src:
+            err = "输入源无效或为空：本节点只接受已绑骨模型的 task_id。"
+            return ("ERROR:" + err, err)
+        if kind != "task_id":
+            err = "输入必须是已绑骨任务 ID；当前是 {0}。本地模型请先跑绑骨拿到 task_id。".format(kind)
+            return ("ERROR:" + err, err)
+        fmt = str(out_format or "glb").lower()
+        if fmt not in self.OUT_FORMATS:
+            err = "out_format 无效：{0}（可选 glb/fbx）。".format(out_format)
+            return ("ERROR:" + err, err)
+        batch = [p.strip() for p in (animations or "").split(",") if p.strip()]
+        if batch:
+            if len(batch) > 5:
+                err = "animations 最多 5 条，当前 {0} 条。".format(len(batch))
+                return ("ERROR:" + err, err)
+            payload = {"input": src, "animations": batch, "out_format": fmt,
+                       "export_with_geometry": bool(export_with_geometry),
+                       "animate_in_place": bool(animate_in_place)}
+            label = ",".join(batch)
+            n = len(batch)
+        else:
+            one = (animation or "").strip()
+            if not one:
+                err = "animation 为空：单条模式需要预设标识（如 preset:idle），或改用 animations 批量。"
+                return ("ERROR:" + err, err)
+            payload = {"input": src, "animation": one, "out_format": fmt,
+                       "export_with_geometry": bool(export_with_geometry),
+                       "animate_in_place": bool(animate_in_place)}
+            label = one
+            n = 1
+        try:
+            data = _request_json(cfg, "POST", "/animations/retarget", payload)
+        except Exception as e:
+            err = "动画提交失败（网络/配置）：{0}".format(e)
+            return ("ERROR:" + err, err)
+        if not isinstance(data, dict) or data.get("code") != 0:
+            code = data.get("code") if isinstance(data, dict) else None
+            msg = (data.get("message") or data.get("msg") or "") if isinstance(data, dict) else ""
+            err = "动画提交失败：code={0} msg={1}".format(code, msg)
+            return ("ERROR:" + err, err)
+        aid = ((data.get("data") or {}).get("task_id") or "").strip()
+        if not aid:
+            return ("ERROR:动画提交失败：响应缺少 task_id。", "动画提交失败：响应缺少 task_id。")
+        info = "动画已提交：源={0}；anim_task_id={1}；动作={2}（{3} 条）；out_format={4}；in_place={5}；geometry={6}；预计约 {7} credits".format(
+            src, aid, label, n, fmt, bool(animate_in_place), bool(export_with_geometry), 10 * n)
+        return (aid, info)
+
+
 NODE_CLASS_MAPPINGS = {
     "TTTripoSubmit": TTTripoSubmit,
     "TTTripoImageTo3D": TTTripoImageTo3D,
     "TTTripoMultiviewTo3D": TTTripoMultiviewTo3D,
+    "TTTripoRigCheck": TTTripoRigCheck,
+    "TTTripoRig": TTTripoRig,
+    "TTTripoAnimate": TTTripoAnimate,
     "TTTripoRetopo": TTTripoRetopo,
     "TTTripoSmartUV": TTTripoSmartUV,
     "TTTripoSegment": TTTripoSegment,
@@ -1081,6 +1424,9 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "TTTripoSubmit": "TT-Tripo 提交（文生3D）",
     "TTTripoImageTo3D": "TT-Tripo 提交（图生3D）",
     "TTTripoMultiviewTo3D": "TT-Tripo 提交（多视图生3D）",
+    "TTTripoRigCheck": "TT-Tripo 绑骨前检查（免费）",
+    "TTTripoRig": "TT-Tripo 自动绑骨",
+    "TTTripoAnimate": "TT-Tripo 预设动作",
     "TTTripoRetopo": "TT-Tripo 重拓扑",
     "TTTripoSmartUV": "TT-Tripo SmartUV",
     "TTTripoSegment": "TT-Tripo 分件",

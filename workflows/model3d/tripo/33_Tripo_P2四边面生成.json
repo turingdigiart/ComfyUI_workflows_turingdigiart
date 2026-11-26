@@ -1,0 +1,336 @@
+{
+  "id": "73c5867d-b6e1-486f-b3ac-f21c575ce145",
+  "revision": 0,
+  "last_node_id": 7,
+  "last_link_id": 5,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MarkdownNote",
+      "title": "使用说明",
+      "pos": [
+        0,
+        -320
+      ],
+      "size": [
+        900,
+        250
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "P2（P2-20260801）原生四边面：面向绑定与实时管线，三角面 ≤50,000 / 四边面 ≤25,000。计费：无贴图 100、标准贴图 110、高清 120、8K 130 credits（约 ¥7–9.1，是 H3.1 的 3–5 倍）。\n建议顺序：先用 27/26（H3.1）验证轮廓与构图，再用本模板出可绑定版本；quad=true 时 face_limit 上限 25,000。多视图版本把本节点的 image 换成 28 的 images 链即可。enable_api 确认参数与预算后再打开。"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "LoadImage",
+      "title": "正面参考图",
+      "pos": [
+        0,
+        40
+      ],
+      "size": [
+        360,
+        320
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "example.png",
+        "image"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "TTTripoImageTo3D",
+      "title": "TT-Tripo 提交（图生3D · P2 四边面）",
+      "pos": [
+        420,
+        40
+      ],
+      "size": [
+        460,
+        640
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "task_id",
+          "type": "STRING",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "调用信息",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TTTripoImageTo3D"
+      },
+      "widgets_values": [
+        false,
+        "P2-20260801",
+        25000,
+        true,
+        true,
+        "original_image",
+        "default",
+        false,
+        true,
+        "standard",
+        false,
+        false,
+        0
+      ]
+    },
+    {
+      "id": 4,
+      "type": "TTTripoFetch",
+      "title": "TT-Tripo 任务取回",
+      "pos": [
+        940,
+        40
+      ],
+      "size": [
+        450,
+        460
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "task_id",
+          "type": "STRING",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "模型路径",
+          "type": "STRING",
+          "links": [
+            3
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "预览图",
+          "type": "IMAGE",
+          "links": [
+            4
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "状态",
+          "type": "STRING",
+          "links": [
+            5
+          ],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TTTripoFetch"
+      },
+      "widgets_values": [
+        "",
+        600,
+        5,
+        0
+      ]
+    },
+    {
+      "id": 5,
+      "type": "PreviewImage",
+      "title": "预览图",
+      "pos": [
+        1460,
+        40
+      ],
+      "size": [
+        320,
+        320
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 6,
+      "type": "PreviewAny",
+      "title": "模型路径",
+      "pos": [
+        1460,
+        400
+      ],
+      "size": [
+        320,
+        240
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 7,
+      "type": "PreviewAny",
+      "title": "状态",
+      "pos": [
+        1460,
+        680
+      ],
+      "size": [
+        320,
+        240
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {},
+      "widgets_values": []
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      3,
+      0,
+      "IMAGE"
+    ],
+    [
+      2,
+      3,
+      0,
+      4,
+      0,
+      "STRING"
+    ],
+    [
+      3,
+      4,
+      0,
+      6,
+      0,
+      "STRING"
+    ],
+    [
+      4,
+      4,
+      1,
+      5,
+      0,
+      "IMAGE"
+    ],
+    [
+      5,
+      4,
+      2,
+      7,
+      0,
+      "STRING"
+    ]
+  ],
+  "groups": [
+    {
+      "title": "Tripo 生成 · P2 四边面",
+      "bounding": [
+        -40,
+        -360,
+        1880,
+        1300
+      ],
+      "color": "#8a5a9e",
+      "font_size": 24,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.6,
+      "offset": [
+        40,
+        480
+      ]
+    }
+  },
+  "version": 0.4
+}

@@ -1,0 +1,348 @@
+{
+  "id": "000b8a18-fb07-4d00-948d-a5a02d2c23a7",
+  "revision": 0,
+  "last_node_id": 7,
+  "last_link_id": 5,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MarkdownNote",
+      "title": "使用说明",
+      "pos": [
+        0,
+        -300
+      ],
+      "size": [
+        900,
+        230
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "对已有模型自动绑骨（约 25 credits，约 30 秒）。task_id 可粘贴（生成任务 UUID / file_token / 公网 URL），也可把 27/33 的 task_id 输出连到「绑骨前检查」节点；本地模型填 model_path（GLB/FBX/OBJ/STL，≤150MB）。\n顺序：先跑免费的绑骨前检查拿推荐 rig_type，确认 riggable=true 再开绑骨的 enable_api。spec 默认 mixamo（Blender / Kimodo / UE / Unity / VRM 通用）。"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "TTTripoRigCheck",
+      "title": "TT-Tripo 绑骨前检查（免费）",
+      "pos": [
+        0,
+        40
+      ],
+      "size": [
+        440,
+        420
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "task_id",
+          "type": "STRING",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "调用信息",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TTTripoRigCheck"
+      },
+      "widgets_values": [
+        "",
+        false,
+        "",
+        120,
+        5
+      ]
+    },
+    {
+      "id": 3,
+      "type": "TTTripoRig",
+      "title": "TT-Tripo 自动绑骨",
+      "pos": [
+        500,
+        40
+      ],
+      "size": [
+        460,
+        520
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "task_id",
+          "type": "STRING",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "task_id",
+          "type": "STRING",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "调用信息",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TTTripoRig"
+      },
+      "widgets_values": [
+        "",
+        false,
+        "v3.0-20260909",
+        "biped",
+        "mixamo",
+        "glb",
+        ""
+      ]
+    },
+    {
+      "id": 4,
+      "type": "TTTripoFetch",
+      "title": "TT-Tripo 任务取回",
+      "pos": [
+        1020,
+        40
+      ],
+      "size": [
+        450,
+        460
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "task_id",
+          "type": "STRING",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "模型路径",
+          "type": "STRING",
+          "links": [
+            3
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "预览图",
+          "type": "IMAGE",
+          "links": [
+            4
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "状态",
+          "type": "STRING",
+          "links": [
+            5
+          ],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TTTripoFetch"
+      },
+      "widgets_values": [
+        "",
+        600,
+        5,
+        0
+      ]
+    },
+    {
+      "id": 5,
+      "type": "PreviewImage",
+      "title": "预览图",
+      "pos": [
+        1540,
+        40
+      ],
+      "size": [
+        320,
+        320
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 6,
+      "type": "PreviewAny",
+      "title": "模型路径",
+      "pos": [
+        1540,
+        400
+      ],
+      "size": [
+        320,
+        240
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {},
+      "widgets_values": []
+    },
+    {
+      "id": 7,
+      "type": "PreviewAny",
+      "title": "状态",
+      "pos": [
+        1540,
+        680
+      ],
+      "size": [
+        320,
+        240
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {},
+      "widgets_values": []
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      3,
+      0,
+      "STRING"
+    ],
+    [
+      2,
+      3,
+      0,
+      4,
+      0,
+      "STRING"
+    ],
+    [
+      3,
+      4,
+      0,
+      6,
+      0,
+      "STRING"
+    ],
+    [
+      4,
+      4,
+      1,
+      5,
+      0,
+      "IMAGE"
+    ],
+    [
+      5,
+      4,
+      2,
+      7,
+      0,
+      "STRING"
+    ]
+  ],
+  "groups": [
+    {
+      "title": "Tripo 绑骨",
+      "bounding": [
+        -40,
+        -340,
+        1960,
+        1280
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.6,
+      "offset": [
+        40,
+        480
+      ]
+    }
+  },
+  "version": 0.4
+}

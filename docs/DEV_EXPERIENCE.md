@@ -120,3 +120,10 @@
 - **根因**：之前 T30/T31 用 smooth_vert(factor=0.5)×2 是全局顶点位移，在低面数小特征/细边上放大了位移误差，形成尖刺；破洞来自未焊接接缝（weld 后边界 5,529→88，剩余 88 条非闭合边界链）。
 - **修法**（T36 三候选实测，19,899 面）：A=**仅平滑着色**（`p.use_smooth=True`，零顶点位移；面/顶点/边界 19,899/9,964/88 全不变）→ `astro_fix_A_shadesmooth`；B=A+`holes_fill(sides=0)` 补洞（本网格补成 7 面、边界 88→64、面 19,906）+平滑着色 → `astro_fix_B_fillholes`；C=A+`smooth_vert(factor=0.15)`×2 轻量位移（计数全不变）→ `astro_fix_C_lightsmooth`。**建议首选 A/C**（零/极轻位移，不会产生新尖刺；B 补洞会改拓扑、需目检）。
 - **边界**：补洞改变拓扑、可能引入新面方向问题，需 F3D 目检；细节观感以负责人 F3D 目检为准（36_A/B/C/raw96k 四张预览 + GUI 已开 A/C）。附带更正 T30 归因：f3d-console 不写文件的真正原因是 **PowerShell 5.1 实参模式不展开 `--output=(内联括号表达式)`**（参数被传成含字面括号的字符串）——正斜杠与否无关，正确做法=先把参数拼进变量再传。
+
+## 2026-11-27 · Tripo 绑骨/动画三接口的 input 语义不同，同一套「task_id 连线」写法不能通用（tt-tripo v0.6.0）
+
+- **现象**：给插件补「绑骨 + 预设动作」时，最自然的写法是把生成节点的 task_id 直接连给绑骨节点；但 `rig-check`/`rig` 的 input 还接受 file_token 与 URL，而 `retarget` **只**接受已绑骨任务 ID——同一套连线在三个接口上语义并不一致，接错时平台报错且错误体常常为空。
+- **根因**：Tripo 各阶段接口的 input 约束不同：`/animations/rig-check`、`/animations/rig` 接受 task_id / file_token / URL（本地模型需先 `POST /files` 上传，单文件 ≤150MB，支持 GLB/FBX/OBJ/STL）；`/animations/retarget` 只接受「已绑骨」任务 ID（绑骨任务本身，或在其上继续执行的任务），传生成任务 ID 会失败。
+- **修法**：新增共享 `_resolve_input`（`model_path` 优先→上传拿 file_token，否则 `_source` 三选一）与 `_upload_model`（超 150MB 或格式不符直接报错，不静默）；`TTTripoRigCheck` 提交后**自己轮询到结果**，输出「输入源原样透传 + riggable/推荐 rig_type」，因此能插在生成与绑骨之间而不改变数据流；`TTTripoAnimate` 显式拒绝非 task_id 输入并写清原因。
+- **边界**：rig-check 免费但仍是异步任务（要轮询，`wait_seconds` 默认 120）；P2 与 H 系列的 face_limit 上限不同（P2 tri 50k / quad 25k，H3.1 最高 150 万），而 `quad/texture_quality/delight/auto_size/texture_seed` 是两族共用参数，按「非默认值才写进请求体」处理，避免给 H 系列塞无关键；`preset:biped:*`（90+ 条）只对 v1.0 绑骨有效，v3.0 人形预设只有 11 条。
