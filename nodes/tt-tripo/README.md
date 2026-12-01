@@ -44,6 +44,7 @@
 - 正常运行时由节点自动选择。显式设置 `TRIPO_API_KEY` 会让该进程固定使用这一枚。池文件仅用于其记录的官方 API 区域。单独核验整池可通过标准库模块 `key_pool.load_settings(plugin_dir, honor_override=False)` 获取 `credentials`，其值为机密，仅在内存中使用。
 - 独立提交仅在官方明确返回 HTTP 403、业务码 2010 且未受理任务时尝试下一枚。后续独立任务优先使用上次成功的账户，充值后仍可再次选用。本地图片和模型随所选账户重新上传。跨节点使用云端任务 ID 或文件令牌时，节点从 ComfyUI 输出目录 `Tripo/.account-routing.sqlite3` 读取其所属账户。迁移已有远端任务时应一并保留这份归属记录。旧版任务默认使用原始默认凭证。
 - 全池均无法负担本次任务时，状态包含 `TRIPO_POOL_INSUFFICIENT`。绑定来源的任务额度不足时返回 `TRIPO_OWNER_INSUFFICIENT`，显式指定的密钥额度不足时返回 `TRIPO_OVERRIDE_INSUFFICIENT`。鉴权、限流、网络异常或受理结果不明时立即停止提交。错误码参见[官方错误文档](https://developers.tripo3d.ai/en/docs/error-handling)。
+- 取回成功的计费任务时，节点先核对本次使用账户的余额。可用和冻结积分都为零时，才继续核对其余已配置账户。全部明确归零时，本次结果附带 `TRIPO_POOL_EMPTY` 提醒。每个已完成任务只检查一次，余额服务暂不可用时仍正常交付作品。
 - 仓库内只有 `tripo.local.json.example`（api_key 留空）；`tripo.local.json` 已被 `.gitignore` 排除，不会进 Git。
 - 开工前三项机器检查：插件目录存在；`tripo.local.json` 可读且 `api_key` 非空（或环境变量存在）；`/object_info` 注册 `TTTripoSubmit`/`TTTripoFetch`。任一缺失即提示负责人补齐。
 - **Key 形态**（2026-11-27 实测踩坑）：控制台密钥列表里显示的那串 `tcli_…` 是 **client_id**，不是密钥本体；`Authorization: Bearer` 必须传创建时**只显示一次**的 `tsk_…` secret。用 `tcli_` 调 `.com` 会返回 `401 {"code":2,"message":"Invalid API key","suggestion":"API key must start with 'tsk_'…"}`。节点已在 `_request_json` 里做前缀自检，遇到 `tcli_` 直接给出可读提示、不发请求。

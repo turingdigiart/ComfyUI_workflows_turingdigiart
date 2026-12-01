@@ -205,6 +205,57 @@ class TripoPoolTest(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=4) as executor:
             list(executor.map(run, range(12)))
 
+    def complete(self, balances, *, cost=30, status="success", task=TASK):
+        probed = []
+        def get(url, **kwargs):
+            if url.endswith("/tasks/" + task):
+                return response(200, {"code": 0, "data": {"status": status, "credits_consumed": cost}})
+            self.assertEqual(url, BASE + "/account/balance")
+            self.assertIs(kwargs["allow_redirects"], False)
+            key = kwargs["headers"]["Authorization"].split()[1]
+            probed.append(key)
+            balance = balances[key]
+            if isinstance(balance, Exception):
+                raise balance
+            return response(200, {"code": 0, "data": balance})
+        self.get.side_effect = get
+        ret = nodes.TTTripoFetch().run(task, 1, 1, 0)
+        return ret["result"][2], probed
+
+    def test_last_charge_reports_true_zero_once_no_repeated_reads(self):
+        self.post.side_effect = [response(403, REFUSAL), accepted()]
+        self.assertEqual(self.submit()[0], TASK)
+        balances = dict.fromkeys(["first", "second", "third"], {"balance": "0.00", "frozen": 0})
+        message, probed = self.complete(balances)
+        self.assertIn("success", message)
+        self.assertIn("TRIPO_POOL_EMPTY", message)
+        self.assertEqual(probed, ["second", "first", "third"])
+        self.assertEqual(self.complete(balances)[1], [])
+        self.assertEqual(self.post.call_count, 2)
+
+    def test_positive_frozen_unknown_or_failed_balance_never_reports_empty(self):
+        cases = [({"balance": 2, "frozen": 0}, False), ({"balance": 0, "frozen": 1}, False),
+                 ({"balance": 0}, False), ({"balance": "NaN", "frozen": 0}, False),
+                 (nodes.requests.Timeout(), False), ({"balance": 0, "frozen": 4}, True)]
+        for index, (value, later) in enumerate(cases):
+            with self.subTest(value=value, later=later):
+                balances = {"first": {"balance": 0, "frozen": 0} if later else value, "second": value}
+                status, probed = self.complete(balances, task=TASK[:-1] + str(index))
+                self.assertIn("success", status)
+                self.assertNotIn("TRIPO_POOL_EMPTY", status)
+                self.assertEqual(probed, ["first", "second"] if later else ["first"])
+
+    def test_explicit_selection_does_not_mean_entire_pool_is_empty(self):
+        with patch.dict(os.environ, {"TRIPO_API_KEY": "second"}):
+            status, probed = self.complete({"second": {"balance": 0, "frozen": 0},
+                                            "first": {"balance": 3, "frozen": 0}})
+            self.assertEqual(probed, ["second", "first"])
+            self.assertNotIn("TRIPO_POOL_EMPTY", status)
+
+    def test_free_failed_and_unknown_cost_do_not_read_balance(self):
+        for cost, terminal in [(0, "success"), (None, "success"), (30, "failed")]:
+            self.assertEqual(self.complete({}, cost=cost, status=terminal)[1], [])
+
 
 if __name__ == "__main__":
     unittest.main()

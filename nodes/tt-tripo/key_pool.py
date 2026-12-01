@@ -6,6 +6,7 @@ import os
 import re
 import sqlite3
 from contextlib import closing
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 
@@ -62,6 +63,55 @@ def load_settings(plugin_dir, *, honor_override=True):
 
 class CreditRefused(Exception):
     """The platform explicitly declined a new task for insufficient credit."""
+
+
+def _decimal(value):
+    try:
+        number = Decimal(str(value))
+        return number if number.is_finite() else None
+    except (InvalidOperation, ValueError):
+        return None
+
+
+def task_was_billed(task):
+    for field in ("credits_consumed", "cost_amount"):
+        amount = _decimal(task.get(field))
+        if amount is not None:
+            return amount > 0
+    return task.get("type") in {"text_to_model", "image_to_model", "multiview_to_model", "convert_model",
+                                "animate_rig", "animate_retarget", "mesh_segmentation", "mesh_completion",
+                                "mesh_decimation", "smart_uv"}
+
+
+def completion_notice(plugin_dir, state_file, cfg, task_id, fetch_balance):
+    """Once per completed, billed task. The original result survives any probe failure."""
+    try:
+        owner = cfg["observed_task_key"]
+        region = cfg["base_url"]
+        if region not in OFFICIAL_BASES:
+            return ""
+        with closing(sqlite3.connect(state_file, timeout=2)) as db, db:
+            db.execute("CREATE TABLE IF NOT EXISTS balance_checks (region TEXT, task TEXT, PRIMARY KEY (region, task))")
+            claim = db.execute("INSERT OR IGNORE INTO balance_checks VALUES (?, ?)", (region, _resource_id(task_id)))
+            if not claim.rowcount:
+                return ""
+
+        def empty(key):
+            data = fetch_balance(key)
+            return (isinstance(data, dict) and data.get("code") == 0 and isinstance(data.get("data"), dict)
+                    and all(_decimal(data["data"].get(field)) == 0 for field in ("balance", "frozen")))
+
+        if not empty(owner):
+            return ""
+        all_keys = load_settings(plugin_dir, honor_override=False)["credentials"].values()
+        if owner not in all_keys or ("override" in cfg["credentials"] and len(all_keys) == 1):
+            return ""
+        if all(empty(key) for key in all_keys if key != owner):
+            return "；TRIPO_POOL_EMPTY：本次任务已完成，所有已配置的 Tripo 密钥均已用完，可用及冻结余额均为零。"
+    except Exception:
+        # Network, parsing and bookkeeping are best-effort. An unknown balance is not zero.
+        pass
+    return ""
 
 
 def _key_id(key):

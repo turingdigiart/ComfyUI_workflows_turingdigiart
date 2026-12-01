@@ -38,7 +38,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from .key_pool import CreditRefused, load_settings, route_request
+from .key_pool import CreditRefused, completion_notice, load_settings, route_request, task_was_billed
 
 PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_OPTIONS = ["v3.1-20260211", "v3.0-20250812", "v2.5-20250123", "P2-20260801"]
@@ -245,6 +245,8 @@ def _request_json(cfg, method, path, payload=None, *, images=None, model_path=No
                         cfg["last_upload"] = local_token
             else:
                 resources.extend(references)
+                if references:
+                    cfg["observed_task_key"] = key
         return data, resources
 
     state_file = os.path.join(_tripo_outdir(), ".account-routing.sqlite3")
@@ -567,8 +569,10 @@ class TTTripoFetch:
     def run(self, task_id, wait_seconds, poll_interval, refresh_id):
         blank = _blank_image()
         task_id = (task_id or "").strip()
+        notice = ""
 
         def finish(path, image, status, error, retries=0, recovered=False):
+            status += notice
             _write_meta(task_id or "", status, path or "", "", error, "", retries, recovered)
             return {"ui": {"text": [status]}, "result": (path, image, status)}
 
@@ -614,6 +618,18 @@ class TTTripoFetch:
         else:
             status = "等待超时（{0}s）：任务仍为 {1}。可用同一 task_id 再次取回，无需重新提交。".format(int(wait_seconds), status)
             return finish("", blank, status, status, total_retries, recovered)
+        if task_was_billed(d):
+            deadline_balance = time.monotonic() + 25
+
+            def fetch_balance(key):
+                remaining = int(deadline_balance - time.monotonic())
+                if remaining < 1:
+                    raise TimeoutError("Tripo 余额检查超时")
+                account = dict(cfg, api_key=key, request_timeout=min(remaining, 4))
+                return _send_json(account, "GET", "/account/balance")
+
+            state_file = os.path.join(_tripo_outdir(), ".account-routing.sqlite3")
+            notice = completion_notice(PLUGIN_DIR, state_file, cfg, task_id, fetch_balance)
         out = d.get("output") or {}
         model_url = out.get("model_url") or ""
         image_url = out.get("rendered_image_url") or ""
@@ -657,7 +673,7 @@ class TTTripoFetch:
                         zf.extractall(unzip_dir)
                         files = sorted(zf.namelist())
                 except Exception as e:
-                    status = "success（zip 已下载 {0}）；解包失败：{1}".format(local_path, e)
+                    status = "success（zip 已下载 {0}）；解包失败：{1}".format(local_path, e) + notice
                     _write_meta(task_id, status, local_path, "", "", ext, total_retries, recovered,
                                 {"archive": True, "unzip_dir": unzip_dir, "files": files, "format_override": fmt_hint or "ZIP"})
                     return {"ui": {"text": [status]}, "result": (local_path, blank, status)}
@@ -676,7 +692,7 @@ class TTTripoFetch:
                 total_retries += dl_retries
                 recovered = recovered or dl_recovered
         except Exception as e:
-            status = "success（模型已下载{0}）；预览图下载失败：{1}".format(ext, e)
+            status = "success（模型已下载{0}）；预览图下载失败：{1}".format(ext, e) + notice
             _write_meta(task_id, status, local_path, "", str(e), ext, total_retries, recovered, meta_extra)
             return {"ui": {"text": [status]}, "result": (local_path, blank, status)}
         unpack_note = ""
@@ -685,6 +701,7 @@ class TTTripoFetch:
         status = "success：模型 {0}{1}；预览图 {2}；credits_consumed={3}{4}".format(
             local_path or model_url, unpack_note, preview_path or ("已下载" if image_url else "未提供"), d.get("credits_consumed"), parts_note
         )
+        status += notice
         _write_meta(task_id, status, local_path, preview_path, "", ext, total_retries, recovered, meta_extra)
         return {"ui": {"text": [status]}, "result": (local_path, image, status)}
 
