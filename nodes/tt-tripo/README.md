@@ -1,8 +1,10 @@
-# tt-tripo｜机构自研 Tripo 3D 生成 / 后处理 / 绑骨 / 动画调用节点（v0.6.1）
+# tt-tripo｜机构自研 Tripo 3D 生成 / 后处理 / 绑骨 / 动画调用节点（v0.7.0）
 
 在 ComfyUI 里提交 Tripo API 文生/图生/多视图生 3D 任务、做重拓扑（带 UV）/SmartUV/平台分件/分件补洞/格式转换、**自动绑骨与预设动作**，并取回结果（GLB/FBX/OBJ… + 渲染预览图）。
 
 ## 版本
+
+- **v0.7.0（2026-12-01）** 支持按额度自动选用已配置的密钥，独立任务沿用上次成功的账户。取回、后处理及外部文件令牌沿用来源账户。
 
 - **v0.6.1（2026-11-27）**：把 API 的错误体透出来 + Key 形态自检。现象：用控制台列表里的 `tcli_…` 调 `.com` 只看到 `401 Client Error`，看不到 Tripo 返回的 `suggestion`（「API key must start with 'tsk_'」），排查要绕一圈；根因：`_request_json` 用 `raise_for_status()`，异常文本里没有响应体；修法：≥400 时解析 `code/message/suggestion` 拼进异常文本，并对 `tcli_` 前缀直接拦下（它是 client_id，不是 secret），不发请求。边界：只改错误路径，正常请求不变。
 
@@ -36,9 +38,12 @@
 | `TTTripoConvert` | 提交 `POST /models/convert` 把已有生成任务转为 FBX/OBJ/GLTF/USDZ/STL/3MF（异步；**阶段开关**：enable_api=false 时透传跳过不报错） | task_id（粘贴或连线）、enable_api（默认关）、format（默认 FBX）、quad（true 强制 FBX）、face_limit（0=不传）、texture_size（默认 4096） | `task_id`(STRING，转换任务 ID，交 Fetch 轮询；跳过时=透传)、`调用信息`(STRING) |
 | `TTTripoFetch` | 轮询 `GET /tasks/{task_id}` 并取回 | task_id（可连线/手工粘贴）、wait_seconds(600)、poll_interval(5)、refresh_id | `模型路径`(STRING，存 `output/Tripo/`，扩展名按 URL 后缀推断 .fbx/.obj/.glb/.gltf/.stl/.3mf/.usdz)、`预览图`(IMAGE)、`状态`(STRING) |
 
-## Key 管理（DEC-ORG-094「本机配置 + 中控只验证约束」）
+## Key 配置与余额不足时的行为
 
-- Key 值只存各机本机：插件目录 `tripo.local.json` 的 `api_key` 字段，或环境变量 `TRIPO_API_KEY`（环境变量优先）；**不入画布、不入同步盘、不发聊天**。
+- 本机 `tripo.local.json` 的 `api_key` 作为初始默认值。`key_pool_file` 可指向经授权的私有 JSON 绝对路径。该文件使用 `{"base_url":"https://openapi.tripo3d.ai/v3","keys":{"name-01":"<secret>","name-02":"<secret>"}}` 格式，按文件顺序追加并去重。也可用 `TRIPO_KEY_POOL_FILE` 指定路径。密钥与机器绑定均放在源码库和工作流画布之外。
+- 正常运行时由节点自动选择。显式设置 `TRIPO_API_KEY` 会让该进程固定使用这一枚。池文件仅用于其记录的官方 API 区域。单独核验整池可通过标准库模块 `key_pool.load_settings(plugin_dir, honor_override=False)` 获取 `credentials`，其值为机密，仅在内存中使用。
+- 独立提交仅在官方明确返回 HTTP 403、业务码 2010 且未受理任务时尝试下一枚。后续独立任务优先使用上次成功的账户，充值后仍可再次选用。本地图片和模型随所选账户重新上传。跨节点使用云端任务 ID 或文件令牌时，节点从 ComfyUI 输出目录 `Tripo/.account-routing.sqlite3` 读取其所属账户。迁移已有远端任务时应一并保留这份归属记录。旧版任务默认使用原始默认凭证。
+- 全池均无法负担本次任务时，状态包含 `TRIPO_POOL_INSUFFICIENT`。绑定来源的任务额度不足时返回 `TRIPO_OWNER_INSUFFICIENT`，显式指定的密钥额度不足时返回 `TRIPO_OVERRIDE_INSUFFICIENT`。鉴权、限流、网络异常或受理结果不明时立即停止提交。错误码参见[官方错误文档](https://developers.tripo3d.ai/en/docs/error-handling)。
 - 仓库内只有 `tripo.local.json.example`（api_key 留空）；`tripo.local.json` 已被 `.gitignore` 排除，不会进 Git。
 - 开工前三项机器检查：插件目录存在；`tripo.local.json` 可读且 `api_key` 非空（或环境变量存在）；`/object_info` 注册 `TTTripoSubmit`/`TTTripoFetch`。任一缺失即提示负责人补齐。
 - **Key 形态**（2026-11-27 实测踩坑）：控制台密钥列表里显示的那串 `tcli_…` 是 **client_id**，不是密钥本体；`Authorization: Bearer` 必须传创建时**只显示一次**的 `tsk_…` secret。用 `tcli_` 调 `.com` 会返回 `401 {"code":2,"message":"Invalid API key","suggestion":"API key must start with 'tsk_'…"}`。节点已在 `_request_json` 里做前缀自检，遇到 `tcli_` 直接给出可读提示、不发请求。

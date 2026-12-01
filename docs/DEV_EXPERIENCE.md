@@ -127,3 +127,10 @@
 - **根因**：Tripo 各阶段接口的 input 约束不同：`/animations/rig-check`、`/animations/rig` 接受 task_id / file_token / URL（本地模型需先 `POST /files` 上传，单文件 ≤150MB，支持 GLB/FBX/OBJ/STL）；`/animations/retarget` 只接受「已绑骨」任务 ID（绑骨任务本身，或在其上继续执行的任务），传生成任务 ID 会失败。
 - **修法**：新增共享 `_resolve_input`（`model_path` 优先→上传拿 file_token，否则 `_source` 三选一）与 `_upload_model`（超 150MB 或格式不符直接报错，不静默）；`TTTripoRigCheck` 提交后**自己轮询到结果**，输出「输入源原样透传 + riggable/推荐 rig_type」，因此能插在生成与绑骨之间而不改变数据流；`TTTripoAnimate` 显式拒绝非 task_id 输入并写清原因。
 - **边界**：rig-check 免费但仍是异步任务（要轮询，`wait_seconds` 默认 120）；P2 与 H 系列的 face_limit 上限不同（P2 tri 50k / quad 25k，H3.1 最高 150 万），而 `quad/texture_quality/delight/auto_size/texture_seed` 是两族共用参数，按「非默认值才写进请求体」处理，避免给 H 系列塞无关键；`preset:biped:*`（90+ 条）只对 v1.0 绑骨有效，v3.0 人形预设只有 11 条。
+
+## 2026-12-01　Tripo 余额不足与任务归属
+
+- 现象　单独切换凭证后，后续取回或后处理可能找不到先前生成的任务。
+- 根因　任务 UUID 与已上传文件令牌有账户归属。单用当前凭证无法还原创建方，HTTP 403 也可表示权限不足。
+- 修法　独立提交只针对官方 403/2010 明确拒绝递补。按 API 区域和远端资源持久记录成功凭证的摘要。旧任务回退到原默认凭证，本地原图或模型在新账户下重新上传。单测以模拟 HTTP 覆盖拒绝、受理、重启、跨节点及并发。
+- 边界　请求超时、限流、通用 403、服务器错误或已带任务 ID 的响应都不能作为未受理的依据。全池均遭额度拒绝仅表示各账户当时都不足以负担该次请求。

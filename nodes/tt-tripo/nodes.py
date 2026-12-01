@@ -16,8 +16,7 @@
 生成节点扩展参数（P2 / H3.1 共用，按非默认值才写进请求体）：quad、texture_quality、delight、auto_size、texture_seed。
 模型下拉：v3.1-20260211（默认）/ v3.0-20250812 / v2.5-20250123 / P2-20260801（原生四边面，100–130 credits）。
 
-配置：插件目录 tripo.local.json（schema 见 tripo.local.json.example）；环境变量 TRIPO_API_KEY 优先。
-Key 管理遵循 DEC-ORG-094「本机配置 + 中控只验证约束」：不入画布、不入同步盘。
+配置：插件目录 tripo.local.json，可指向同区域的有序密钥池。TRIPO_API_KEY 显式指定单枚。
 付费调用属 P1：真实生成前确认预算，enable_api 默认关闭。
 """
 
@@ -39,17 +38,9 @@ import numpy as np
 import torch
 from PIL import Image
 
+from .key_pool import CreditRefused, load_settings, route_request
+
 PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
-CONFIG_NAME = "tripo.local.json"
-
-DEFAULT_CONFIG = {
-    "base_url": "https://openapi.tripo3d.ai/v3",
-    "api_key_env": "TRIPO_API_KEY",
-    "api_key": "",
-    "request_timeout": 60,
-    "poll_interval": 5,
-}
-
 MODEL_OPTIONS = ["v3.1-20260211", "v3.0-20250812", "v2.5-20250123", "P2-20260801"]
 # P2 = 原生四边面（tri ≤50k / quad ≤25k），面向绑定与实时管线；默认仍停在 H3.1，避免手滑跑贵 5 倍的档
 MODEL_P2 = "P2-20260801"
@@ -77,33 +68,13 @@ def _gen_extra(payload, quad, texture_quality, delight, auto_size, texture_seed)
 
 
 def _load_config():
-    cfg = dict(DEFAULT_CONFIG)
-    path = os.path.join(PLUGIN_DIR, CONFIG_NAME)
-    if os.path.isfile(path):
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, dict):
-                for k in DEFAULT_CONFIG:
-                    if k in data:
-                        cfg[k] = data[k]
-        except Exception:
-            # 配置损坏时回退默认值；网络调用会在缺 Key 时给出可读提示
-            pass
-    env_name = cfg.get("api_key_env") or DEFAULT_CONFIG["api_key_env"]
-    env_key = os.environ.get(env_name, "")
-    if env_key:
-        cfg["api_key"] = env_key
-    env_base = os.environ.get("TRIPO_BASE_URL", "")
-    if env_base:
-        cfg["base_url"] = env_base.rstrip("/")
-    return cfg
+    return load_settings(PLUGIN_DIR)
 
 
 def _no_key_msg():
     return (
         "未找到 API Key：请在本机插件目录 tt-tripo/tripo.local.json 填 api_key，"
-        "或设置环境变量 TRIPO_API_KEY（DEC-ORG-094 本机配置模式，不经过聊天与同步盘）。"
+        "或配置 key_pool_file，也可通过 TRIPO_API_KEY 显式指定。"
     )
 
 
@@ -197,7 +168,7 @@ def _write_meta(task_id, status, model_path, preview_path, error, ext="", retrie
         pass  # 取证写入失败不影响主流程
 
 
-def _request_json(cfg, method, path, payload=None):
+def _send_json(cfg, method, path, payload=None):
     url = cfg["base_url"].rstrip("/") + path
     key = (cfg.get("api_key") or "").strip()
     if key.startswith("tcli_"):
@@ -210,13 +181,16 @@ def _request_json(cfg, method, path, payload=None):
     headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
     timeout = int(cfg.get("request_timeout") or 60)
     if method == "POST":
-        r = requests.post(url, json=payload, headers=headers, timeout=timeout)
+        r = requests.post(url, json=payload, headers=headers, timeout=timeout, allow_redirects=False)
     else:
-        r = requests.get(url, headers=headers, timeout=timeout)
+        r = requests.get(url, headers=headers, timeout=timeout, allow_redirects=False)
+    if 300 <= r.status_code < 400:
+        raise RuntimeError("Tripo 返回重定向，已停止本次请求。")
     if r.status_code >= 400:
         # Tripo 的错误体里带 code / message / suggestion（如「API key must start with 'tsk_'」），
         # raise_for_status 会把它丢掉，这里显式拼进异常文本，用户才看得懂 401。
         detail = ""
+        body = None
         try:
             body = r.json()
             if isinstance(body, dict):
@@ -225,8 +199,56 @@ def _request_json(cfg, method, path, payload=None):
                     detail += " suggestion={0}".format(body.get("suggestion"))
         except Exception:
             detail = " body=" + (r.text or "")[:200]
+        if (method == "POST" and r.status_code == 403 and isinstance(body, dict)
+                and body.get("code") == 2010 and not body.get("data") and not body.get("task_id")):
+            raise CreditRefused()
         raise RuntimeError("HTTP {0}{1}".format(r.status_code, detail))
     return r.json()
+
+
+def _request_json(cfg, method, path, payload=None, *, images=None, model_path=None):
+    # Bind remote task/file inputs to their creator. Local inputs can be uploaded
+    # afresh after a definitive credit refusal, using the next account's own tokens.
+    payload = payload or {}
+    references = []
+    if method == "GET" and path.startswith("/tasks/"):
+        references.append(path[len("/tasks/"):])
+    for field in ("input", "ref_image"):
+        source, kind = _source(payload.get(field))
+        if kind in ("file_token", "task_id"):
+            references.append(source)
+
+    def send(key):
+        account = dict(cfg, api_key=key)
+        request_body = dict(payload)
+        local_token = None
+        if model_path:
+            local_token = _upload_model(account, model_path)
+            request_body["input"] = local_token
+        if images is not None:
+            if path == "/generation/image-to-model":
+                request_body["input"] = _upload_image(account, images[0])
+            else:
+                request_body["inputs"] = [
+                    {view: _upload_image(account, image)}
+                    for view, image in zip(TTTripoMultiviewTo3D.VIEW_KEYS, images)
+                ]
+        data = _send_json(account, method, path, request_body)
+        resources = []
+        if isinstance(data, dict) and data.get("code") == 0:
+            if method == "POST":
+                task_id = (data.get("data") or {}).get("task_id")
+                if isinstance(task_id, str) and task_id.strip():
+                    resources.append(task_id.strip())
+                    if local_token:
+                        resources.append(local_token)
+                        cfg["last_upload"] = local_token
+            else:
+                resources.extend(references)
+        return data, resources
+
+    state_file = os.path.join(_tripo_outdir(), ".account-routing.sqlite3")
+    return route_request(cfg, state_file, references, send, is_submission=method == "POST")
 
 
 NET_RETRIES = 3
@@ -358,6 +380,12 @@ def _download_model(cfg, url, task_id):
     return local, ext, retries, recovered
 
 
+def _check_upload_response(response):
+    if 300 <= response.status_code < 400:
+        raise RuntimeError("Tripo 上传返回重定向，已停止发送文件。")
+    response.raise_for_status()
+
+
 def _upload_image(cfg, tensor):
     """IMAGE tensor → 临时 PNG → multipart POST {base}/files → file_token；上传后清理临时文件。
     兼容 3D (H,W,C) 与 4D (B,H,W,C) 输入（Multiview batch 拆分后的切片为 3D）。"""
@@ -374,9 +402,10 @@ def _upload_image(cfg, tensor):
                 cfg["base_url"].rstrip("/") + "/files",
                 files={"file": ("upload.png", f, "image/png")},
                 headers={"Authorization": "Bearer " + cfg["api_key"]},
+                allow_redirects=False,
                 timeout=int(cfg.get("request_timeout") or 120),
             )
-        r.raise_for_status()
+        _check_upload_response(r)
         data = r.json()
         if not isinstance(data, dict) or data.get("code") != 0:
             code = data.get("code") if isinstance(data, dict) else None
@@ -411,9 +440,10 @@ def _upload_model(cfg, path):
             cfg["base_url"].rstrip("/") + "/files",
             files={"file": (os.path.basename(p), f, "application/octet-stream")},
             headers={"Authorization": "Bearer " + cfg["api_key"]},
+            allow_redirects=False,
             timeout=max(int(cfg.get("request_timeout") or 120), 180),
         )
-    r.raise_for_status()
+    _check_upload_response(r)
     data = r.json()
     if not isinstance(data, dict) or data.get("code") != 0:
         code = data.get("code") if isinstance(data, dict) else None
@@ -425,13 +455,12 @@ def _upload_model(cfg, path):
     return token
 
 
-def _resolve_input(cfg, task_id, model_path):
+def _resolve_input(task_id, model_path):
     """输入源解析：优先本地模型路径（上传 /files），否则解析 task_id/file_token/URL。
     返回 (src, kind, note)；不合法抛 RuntimeError。"""
     local = (model_path or "").strip().strip('"')
     if local:
-        token = _upload_model(cfg, local)
-        return token, "file_token", "本地模型 {0} 已上传".format(os.path.basename(local))
+        return "", "local", "本地模型 {0} 已上传".format(os.path.basename(local))
     src, kind = _source(task_id)
     if not src:
         raise RuntimeError("输入源无效或为空：支持生成任务 UUID / file_token / http(s) URL，或在 model_path 填本地模型路径。")
@@ -470,10 +499,10 @@ class TTTripoSubmit:
 
     def run(self, enable_api, prompt, model, negative_prompt, face_limit, texture, pbr, seed,
             quad=False, texture_quality="standard", delight=False, auto_size=False, texture_seed=0):
-        cfg = _load_config()
         if not enable_api:
             return ("ERROR:enable_api 未开启：未发起任何网络请求。确认参数与预算后打开 enable_api。",
                     "enable_api 未开启：未发起任何网络请求。确认参数与预算后打开 enable_api。")
+        cfg = _load_config()
         if not cfg["api_key"]:
             return ("ERROR:" + _no_key_msg(), _no_key_msg())
         if not prompt or not prompt.strip():
@@ -536,7 +565,6 @@ class TTTripoFetch:
         }
 
     def run(self, task_id, wait_seconds, poll_interval, refresh_id):
-        cfg = _load_config()
         blank = _blank_image()
         task_id = (task_id or "").strip()
 
@@ -550,6 +578,7 @@ class TTTripoFetch:
         if not task_id:
             status = "task_id 为空：请先连线 TTTripoSubmit 的 task_id 输出，或手工粘贴任务 ID。"
             return finish("", blank, status, status)
+        cfg = _load_config()
         if not cfg["api_key"]:
             status = _no_key_msg()
             return finish("", blank, status, status)
@@ -693,19 +722,13 @@ class TTTripoImageTo3D:
 
     def run(self, image, enable_api, model, face_limit, texture, pbr, texture_alignment, orientation, enable_image_autofix,
             quad=False, texture_quality="standard", delight=False, auto_size=False, texture_seed=0):
-        cfg = _load_config()
         if not enable_api:
             return ("ERROR:enable_api 未开启：未发起任何网络请求。确认参数与预算后打开 enable_api。",
                     "enable_api 未开启：未发起任何网络请求。确认参数与预算后打开 enable_api。")
+        cfg = _load_config()
         if not cfg["api_key"]:
             return ("ERROR:" + _no_key_msg(), _no_key_msg())
-        try:
-            token = _upload_image(cfg, image)
-        except Exception as e:
-            err = "图片上传失败：{0}".format(e)
-            return ("ERROR:" + err, err)
         payload = {
-            "input": token,
             "model": model,
             "texture": bool(texture),
             "pbr": bool(pbr),
@@ -716,7 +739,7 @@ class TTTripoImageTo3D:
         }
         _gen_extra(payload, quad, texture_quality, delight, auto_size, texture_seed)
         try:
-            data = _request_json(cfg, "POST", "/generation/image-to-model", payload)
+            data = _request_json(cfg, "POST", "/generation/image-to-model", payload, images=[image])
         except Exception as e:
             err = "提交失败（网络/配置）：{0}".format(e)
             return ("ERROR:" + err, err)
@@ -771,7 +794,6 @@ class TTTripoMultiviewTo3D:
 
     def run(self, images, enable_api, model, face_limit, texture, pbr, orientation,
             quad=False, texture_quality="standard", delight=False, auto_size=False, texture_seed=0):
-        cfg = _load_config()
         # 单 IMAGE 输入承载批次：batch 张量 (B,H,W,C) 按 batch 维拆分；3D 单张包装成列表。
         if not isinstance(images, (list, tuple)):
             images = [images] if images.ndim == 3 else [images[i] for i in range(images.shape[0])]
@@ -782,18 +804,10 @@ class TTTripoMultiviewTo3D:
         if count < 2 or count > 4:
             err = "视图数量 {0} 张：需要 2–4 张（batch 顺序=front/left/back/right，第一张视为 front，front 必填；多图请用 ImageBatch 串联成单链输入）。".format(count)
             return ("ERROR:" + err, err)
+        cfg = _load_config()
         if not cfg["api_key"]:
             return ("ERROR:" + _no_key_msg(), _no_key_msg())
-        views = []
-        try:
-            for i, img in enumerate(images):
-                token = _upload_image(cfg, img)
-                views.append({self.VIEW_KEYS[i]: token})
-        except Exception as e:
-            err = "图片上传失败：{0}".format(e)
-            return ("ERROR:" + err, err)
         payload = {
-            "inputs": views,
             "model": model,
             "texture": bool(texture),
             "pbr": bool(pbr),
@@ -802,7 +816,7 @@ class TTTripoMultiviewTo3D:
         }
         _gen_extra(payload, quad, texture_quality, delight, auto_size, texture_seed)
         try:
-            data = _request_json(cfg, "POST", "/generation/multiview-to-model", payload)
+            data = _request_json(cfg, "POST", "/generation/multiview-to-model", payload, images=images)
         except Exception as e:
             err = "提交失败（网络/配置）：{0}".format(e)
             return ("ERROR:" + err, err)
@@ -849,8 +863,9 @@ class TTTripoConvert:
         }
 
     def run(self, task_id, enable_api, format, quad, face_limit, texture_size):
-        cfg = _load_config()
         src = (task_id or "").strip()
+        if (task_id or "").startswith("ERROR:"):
+            return (task_id, task_id[6:])
         if not enable_api:
             # 阶段开关语义：false = 本阶段跳过，不联网、原样透传 task_id、不报错
             return (task_id,
@@ -859,6 +874,7 @@ class TTTripoConvert:
         if not src:
             err = "输入源无效或为空：支持生成任务 UUID / file_token / http(s) URL 三选一（分件任务 ID 需经 file_token 或 URL 桥接）。"
             return ("ERROR:" + err, err)
+        cfg = _load_config()
         if not cfg["api_key"]:
             return ("ERROR:" + _no_key_msg(), _no_key_msg())
         fmt = str(format or "FBX").upper()
@@ -921,8 +937,9 @@ class TTTripoRetopo:
         }
 
     def run(self, task_id, enable_api, model, face_limit, quad, smart_uv, bake):
-        cfg = _load_config()
         src = (task_id or "").strip()
+        if (task_id or "").startswith("ERROR:"):
+            return (task_id, task_id[6:])
         if not enable_api:
             return (task_id,
                     "已跳过（未启用）重拓扑：task_id 原样透传，未发起任何网络请求。打开 enable_api 后本阶段才提交重拓扑任务（v3.0 约 35 credits，quad=true 约 40 credits）。")
@@ -930,6 +947,7 @@ class TTTripoRetopo:
         if not src:
             err = "输入源无效或为空：支持生成任务 UUID / file_token / http(s) URL 三选一（分件任务 ID 需经 file_token 或 URL 桥接）。"
             return ("ERROR:" + err, err)
+        cfg = _load_config()
         if not cfg["api_key"]:
             return ("ERROR:" + _no_key_msg(), _no_key_msg())
         model = str(model or "v3.0")
@@ -998,8 +1016,9 @@ class TTTripoSmartUV:
         }
 
     def run(self, task_id, enable_api, bake, export_orientation, compress):
-        cfg = _load_config()
         src = (task_id or "").strip()
+        if (task_id or "").startswith("ERROR:"):
+            return (task_id, task_id[6:])
         if not enable_api:
             return (task_id,
                     "已跳过（未启用）SmartUV：task_id 原样透传，未发起任何网络请求。打开 enable_api 后本阶段才提交 SmartUV 任务（约 20 credits）。")
@@ -1007,6 +1026,7 @@ class TTTripoSmartUV:
         if not src:
             err = "输入源无效或为空：支持生成任务 UUID / file_token / http(s) URL 三选一（分件任务 ID 需经 file_token 或 URL 桥接）。"
             return ("ERROR:" + err, err)
+        cfg = _load_config()
         if not cfg["api_key"]:
             return ("ERROR:" + _no_key_msg(), _no_key_msg())
         exp = str(export_orientation or "")
@@ -1066,7 +1086,8 @@ class TTTripoSegment:
         }
 
     def run(self, task_id, enable_api, model, granularity, split_by_connectivity, ref_image):
-        cfg = _load_config()
+        if (task_id or "").startswith("ERROR:"):
+            return (task_id, task_id[6:])
         if not enable_api:
             return (task_id,
                     "已跳过（未启用）分件：task_id 原样透传，未发起任何网络请求。打开 enable_api 后本阶段才提交分件任务（约 40 credits/次）。")
@@ -1074,6 +1095,7 @@ class TTTripoSegment:
         if not src:
             err = "输入源无效或为空：支持生成任务 UUID / file_token / http(s) URL 三选一。"
             return ("ERROR:" + err, err)
+        cfg = _load_config()
         if not cfg["api_key"]:
             return ("ERROR:" + _no_key_msg(), _no_key_msg())
         model = str(model or "v1.0-20250506")
@@ -1145,7 +1167,8 @@ class TTTripoMeshComplete:
         }
 
     def run(self, task_id, enable_api, part_names, completion_mode):
-        cfg = _load_config()
+        if (task_id or "").startswith("ERROR:"):
+            return (task_id, task_id[6:])
         if not enable_api:
             return (task_id,
                     "已跳过（未启用）补洞：task_id 原样透传，未发起任何网络请求。打开 enable_api 后本阶段才提交补洞任务（费用以平台计费为准）。")
@@ -1153,6 +1176,7 @@ class TTTripoMeshComplete:
         if not src:
             err = "输入源无效或为空：支持分件任务 UUID / file_token / http(s) URL 三选一。"
             return ("ERROR:" + err, err)
+        cfg = _load_config()
         if not cfg["api_key"]:
             return ("ERROR:" + _no_key_msg(), _no_key_msg())
         mode = str(completion_mode or "ai_completion")
@@ -1209,18 +1233,22 @@ class TTTripoRigCheck:
         }
 
     def run(self, task_id, enable_api, model_path, wait_seconds, poll_interval):
-        cfg = _load_config()
+        if (task_id or "").startswith("ERROR:") and not (model_path or "").strip():
+            return (task_id, task_id[6:])
         if not enable_api:
             return (task_id, "已跳过（未启用）绑骨前检查：task_id 原样透传，未发起任何网络请求。该接口免费，打开 enable_api 只做兼容性检查。")
+        cfg = _load_config()
         if not cfg["api_key"]:
             return ("ERROR:" + _no_key_msg(), _no_key_msg())
         try:
-            src, _kind, note = _resolve_input(cfg, task_id, model_path)
+            src, _kind, note = _resolve_input(task_id, model_path)
         except Exception as e:
             err = "输入源解析失败：{0}".format(e)
             return ("ERROR:" + err, err)
         try:
-            data = _request_json(cfg, "POST", "/animations/rig-check", {"input": src})
+            data = _request_json(cfg, "POST", "/animations/rig-check", {"input": src},
+                                 model_path=model_path if _kind == "local" else None)
+            src = cfg.get("last_upload", src)
         except Exception as e:
             err = "绑骨前检查提交失败（网络/配置）：{0}".format(e)
             return ("ERROR:" + err, err)
@@ -1299,13 +1327,15 @@ class TTTripoRig:
         }
 
     def run(self, task_id, enable_api, model, rig_type, spec, out_format, model_path):
-        cfg = _load_config()
+        if (task_id or "").startswith("ERROR:") and not (model_path or "").strip():
+            return (task_id, task_id[6:])
         if not enable_api:
             return (task_id, "已跳过（未启用）绑骨：task_id 原样透传，未发起任何网络请求。打开 enable_api 后本阶段才提交绑骨任务（约 25 credits）。")
+        cfg = _load_config()
         if not cfg["api_key"]:
             return ("ERROR:" + _no_key_msg(), _no_key_msg())
         try:
-            src, _kind, note = _resolve_input(cfg, task_id, model_path)
+            src, _kind, note = _resolve_input(task_id, model_path)
         except Exception as e:
             err = "输入源解析失败：{0}".format(e)
             return ("ERROR:" + err, err)
@@ -1321,7 +1351,9 @@ class TTTripoRig:
         if rt == "biped":
             payload["spec"] = spec if spec in self.SPECS else "mixamo"
         try:
-            data = _request_json(cfg, "POST", "/animations/rig", payload)
+            data = _request_json(cfg, "POST", "/animations/rig", payload,
+                                 model_path=model_path if _kind == "local" else None)
+            src = cfg.get("last_upload", src)
         except Exception as e:
             err = "绑骨提交失败（网络/配置）：{0}".format(e)
             return ("ERROR:" + err, err)
@@ -1371,9 +1403,11 @@ class TTTripoAnimate:
         }
 
     def run(self, task_id, enable_api, animation, animations, out_format, export_with_geometry, animate_in_place):
-        cfg = _load_config()
+        if (task_id or "").startswith("ERROR:"):
+            return (task_id, task_id[6:])
         if not enable_api:
             return (task_id, "已跳过（未启用）动画重定向：task_id 原样透传，未发起任何网络请求。打开 enable_api 后本阶段才提交（约 10 credits/条）。")
+        cfg = _load_config()
         if not cfg["api_key"]:
             return ("ERROR:" + _no_key_msg(), _no_key_msg())
         src, kind = _source(task_id)
